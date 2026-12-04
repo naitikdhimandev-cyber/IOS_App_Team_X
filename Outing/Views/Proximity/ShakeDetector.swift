@@ -3,12 +3,12 @@ import UIKit
 import AudioToolbox
 import CoreMotion
 
-// MARK: - Native iOS Device Shake Detection
+// Native iOS Device Shake Detection
 extension NSNotification.Name {
     static let deviceDidShakeNotification = NSNotification.Name("deviceDidShakeNotification")
 }
 
-// MARK: - Precision Hardware Accelerometer Shake Detector
+// Precision Hardware Accelerometer Shake Detector
 // Filters out gentle tilts, table drops, and pocket movements.
 // Requires an intentional, genuine physical shake (2.5G+ vector with rapid reversal).
 final class PrecisionShakeDetector: @unchecked Sendable {
@@ -98,17 +98,17 @@ extension View {
     }
 }
 
-// MARK: - Physical Vibration Trigger
+// Physical Vibration Trigger
 @MainActor
 enum HapticFeedbackEngine {
-    /// Checks the global haptics setting before firing
+    // Checks the global haptics setting before firing
     private static var isEnabled: Bool {
         UserDefaults.standard.object(forKey: "isHapticsEnabled") as? Bool ?? true
     }
     
     private static var heartbeatTask: Task<Void, Never>?
     
-    // MARK: - 1. Single Shake Trigger (Crisp & Solid)
+    // Single Shake Trigger (Crisp & Solid)
     static func shakeDetected() {
         guard isEnabled else { return }
         let gen = UIImpactFeedbackGenerator(style: .medium)
@@ -116,8 +116,8 @@ enum HapticFeedbackEngine {
         gen.impactOccurred(intensity: 0.85)
     }
     
-    // MARK: - 2. Signature Double-Pair "Dhag-Dhag -- Dhag-Dhag" Heartbeat Scanner
-    /// Rhythm: [dhag - dhag] -- (short gap 220ms) -- [dhag - dhag] ------------ (rest pause 1.25s) -> Repeat
+    // Signature Double-Pair "Dhag-Dhag -- Dhag-Dhag" Heartbeat Scanner
+    
     static func startHeartbeatScanner() {
         guard isEnabled else { return }
         stopHeartbeatScanner()
@@ -127,7 +127,7 @@ enum HapticFeedbackEngine {
         
         heartbeatTask = Task { @MainActor in
             while !Task.isCancelled {
-                // --- Pair 1: dhag - dhag ---
+                
                 firstThud.prepare()
                 firstThud.impactOccurred(intensity: 0.85)
                 
@@ -137,11 +137,11 @@ enum HapticFeedbackEngine {
                 secondThud.prepare()
                 secondThud.impactOccurred(intensity: 0.95)
                 
-                // --- Short Bridge: -- (220ms) ---
+                
                 try? await Task.sleep(nanoseconds: 220_000_000)
                 if Task.isCancelled { break }
                 
-                // --- Pair 2: dhag - dhag ---
+                
                 firstThud.prepare()
                 firstThud.impactOccurred(intensity: 0.85)
                 
@@ -151,7 +151,7 @@ enum HapticFeedbackEngine {
                 secondThud.prepare()
                 secondThud.impactOccurred(intensity: 0.95)
                 
-                // --- Long Cycle Rest: ------------ (1.25s) ---
+                
                 try? await Task.sleep(nanoseconds: 1_250_000_000)
             }
         }
@@ -162,8 +162,8 @@ enum HapticFeedbackEngine {
         heartbeatTask = nil
     }
     
-    // MARK: - 3. Distinct Receiver Notification Pattern
-    /// Multi-pulse wave informing the receiver that someone nearby tapped/waved
+    // Distinct Receiver Notification Pattern
+    // Multi-pulse wave informing the receiver that someone nearby tapped/waved
     static func incomingWavePattern() {
         guard isEnabled else { return }
         Task { @MainActor in

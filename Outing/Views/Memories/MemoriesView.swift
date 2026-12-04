@@ -2,7 +2,7 @@ import SwiftUI
 import PhotosUI
 import Combine
 
-// MARK: - Memories View (Outing Journal & Shared Albums)
+// Main view for outing journal and shared albums
 struct MemoriesView: View {
     @State private var net = NetworkManager.shared
     
@@ -24,8 +24,8 @@ struct MemoriesView: View {
     // Default Sunset Mountains Banner (Fallback)
     private let defaultHeaderURL = "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=1200&q=80"
     
-    // MARK: - Strict Completed & Participant Outings Filtering
-    /// Only outings that have concluded (event_date has passed or is completed) AND where the current user was an active participant
+    // Filtering logic for completed outings and highlights
+    // Only outings that have concluded (event_date has passed or is completed) AND where the current user was an active participant
     var completedOutings: [OutingDTO] {
         let currentUserId = AuthManager.shared.currentUser?.id
         return net.outings.filter { outing in
@@ -79,7 +79,7 @@ struct MemoriesView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 22) {
                     
-                    // MARK: 1. Top Mountain Sunset Header Banner
+                    // Top header banner with mountain sunset
                     headerBannerView
                     
                     // Optional Search Bar
@@ -89,7 +89,7 @@ struct MemoriesView: View {
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
                     
-                    // MARK: 2. Section Subtitle ("YOUR OUTING JOURNAL")
+                    // Subtitle for your outing journal section
                     Text("YOUR OUTING JOURNAL")
                         .font(.system(size: 11, weight: .bold))
                         .tracking(2.0)
@@ -101,7 +101,7 @@ struct MemoriesView: View {
                         emptyJournalView
                             .padding(.horizontal, 16)
                     } else {
-                        // MARK: 3. Main Featured Outing Card (Most Recent Completed Outing)
+                        // Section for most recent completed outing card
                         if let featured = mostRecentOuting {
                             Button {
                                 let impact = UIImpactFeedbackGenerator(style: .medium)
@@ -117,7 +117,7 @@ struct MemoriesView: View {
                             .padding(.horizontal, 16)
                         }
                         
-                        // MARK: 4. Other Memories Cards (Horizontal Scroll)
+                        // Horizontal scroll for other completed outings
                         if !otherCompletedOutings.isEmpty {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 14) {
@@ -140,7 +140,7 @@ struct MemoriesView: View {
                         }
                     }
                     
-                    // MARK: 5. "YOUR HIGHLIGHTS" Section
+                    // Section to display your highlights
                     if !cleanHighlights.isEmpty {
                         VStack(alignment: .leading, spacing: 14) {
                             Text("YOUR HIGHLIGHTS")
@@ -176,7 +176,7 @@ struct MemoriesView: View {
         }
     }
     
-    // MARK: - 1. Top Sunset Header Banner View
+    // View for top sunset header banner
     private var headerBannerView: some View {
         GeometryReader { geo in
             ZStack(alignment: .bottomLeading) {
@@ -283,7 +283,7 @@ struct MemoriesView: View {
         .frame(height: 195)
     }
     
-    // MARK: - Search Bar View
+    // View for the search bar
     private var searchBarView: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
@@ -314,7 +314,7 @@ struct MemoriesView: View {
         )
     }
     
-    // MARK: - Highlights Horizontal Scroll
+    // Horizontal scroll for highlights
     private var highlightsScrollView: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 14) {
@@ -358,7 +358,7 @@ struct MemoriesView: View {
         }
     }
     
-    // MARK: - Empty Journal View
+    // View shown when there are no outing memories yet
     private var emptyJournalView: some View {
         VStack(spacing: 14) {
             ZStack {
@@ -387,7 +387,7 @@ struct MemoriesView: View {
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
     
-    // MARK: - Create Highlight Sheet
+    // Sheet for creating a new highlight
     private var createHighlightSheet: some View {
         NavigationStack {
             VStack(spacing: 20) {
@@ -503,7 +503,7 @@ struct MemoriesView: View {
     }
 }
 
-// MARK: - 3. Featured 3-Photo Collage Memory Card
+// Featured memory card with 3-photo collage
 struct FeaturedMemoryCardView: View {
     let outing: OutingDTO
     let memories: [MemoryDTO]
@@ -574,7 +574,7 @@ struct FeaturedMemoryCardView: View {
     
     var body: some View {
         VStack(spacing: 0) {
-            // MARK: 3-Photo Collage Box matching user mockup
+            // 3-Photo Collage Box matching user mockup
             GeometryReader { geo in
                 let totalWidth = geo.size.width
                 let leftWidth = (totalWidth - 2.5) * 0.62
@@ -602,7 +602,7 @@ struct FeaturedMemoryCardView: View {
             .clipped()
             .allowsHitTesting(false)
             
-            // MARK: Bottom Details & Photo Badge
+            // Bottom Details & Photo Badge
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(outing.title)
@@ -685,7 +685,7 @@ struct FeaturedMemoryCardView: View {
     }
 }
 
-// MARK: - 4. Compact Memory Card (Horizontal Slider)
+// Compact memory card for horizontal slider
 struct CompactMemoryCardView: View {
     let outing: OutingDTO
     let memoriesCount: Int
@@ -747,7 +747,7 @@ struct CompactMemoryCardView: View {
     }
 }
 
-// MARK: - 5. Highlight Tile View
+// Tile view for a highlight
 struct HighlightTileView: View {
     let highlight: HighlightDTO
     
@@ -800,7 +800,7 @@ struct HighlightTileView: View {
     }
 }
 
-// MARK: - 6. Interactive Highlight Fullscreen Story Viewer
+// Full screen interactive viewer for highlight stories
 struct HighlightViewerModalView: View {
     let highlight: HighlightDTO
     let onDismiss: () -> Void
@@ -951,7 +951,7 @@ struct HighlightViewerModalView: View {
     }
 }
 
-// MARK: - Outing Full Album Gallery Detail View (Pinterest-Style Layout)
+// Full album gallery detail view (Pinterest layout)
 struct OutingGalleryDetailView: View {
     let outing: OutingDTO
     @Environment(\.dismiss) private var dismiss
@@ -1112,7 +1112,7 @@ struct OutingGalleryDetailView: View {
             OutingTheme.background.ignoresSafeArea()
             
             VStack(spacing: 0) {
-                // MARK: Custom Top Header Bar
+                // Custom Top Header Bar
                 HStack(spacing: 12) {
                     Button {
                         dismiss()
@@ -1160,7 +1160,7 @@ struct OutingGalleryDetailView: View {
                 .padding(.bottom, 12)
                 .background(OutingTheme.background)
                 
-                // MARK: Album Content (Pinterest / Masonry Grid)
+                // Album Content (Pinterest / Masonry Grid)
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 16) {
                         whoWasThereCard
@@ -1235,7 +1235,7 @@ struct OutingGalleryDetailView: View {
                 }
             }
             
-            // MARK: In-Place Full Screen Photo Viewer Overlay (matching Image 2)
+            // In-Place Full Screen Photo Viewer Overlay (matching Image 2)
             if let selectedMemory = selectedMemoryForFullScreen {
                 MemoryFullScreenView(memory: selectedMemory) {
                     withAnimation(.easeInOut(duration: 0.22)) {
@@ -1295,7 +1295,7 @@ struct OutingGalleryDetailView: View {
         }
     }
     
-    // MARK: - Pinterest Photo Card View
+    // Individual photo card for Pinterest-style layout
     @ViewBuilder
     private func pinterestPhotoCard(memory: MemoryDTO, height: CGFloat) -> some View {
         Button {
@@ -1372,7 +1372,7 @@ struct OutingGalleryDetailView: View {
     }
 }
 
-// MARK: - Upload Memory Sheet
+// Sheet for uploading a new memory
 struct UploadMemorySheet: View {
     let outingId: String
     let image: UIImage
@@ -1438,7 +1438,7 @@ struct UploadMemorySheet: View {
     }
 }
 
-// MARK: - Full Screen Memory Photo Viewer (matching Image 2)
+// Full screen viewer for a single memory photo
 struct MemoryFullScreenView: View {
     let memory: MemoryDTO
     let onDismiss: () -> Void
@@ -1670,7 +1670,7 @@ struct MemoryFullScreenView: View {
     }
 }
 
-// MARK: - UIActivityViewController Representable for Photo Sharing
+// UIKit activity view controller for sharing photos
 struct ShareActivitySheet: UIViewControllerRepresentable {
     let items: [Any]
     

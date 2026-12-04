@@ -2,8 +2,7 @@ import SwiftUI
 import AuthenticationServices
 import Combine
 
-// MARK: - ⚙️ Customizable Layout, Fonts, Colors & Spacings
-// You can manually adjust any font size, position, spacing, or color right here!
+// Configurable constants for layout, fonts, colors, and spacing
 enum OnboardingConfig {
     // 🔤 Typography & Font Sizes
     static let headlineFontSize: CGFloat = 48       // "Your People" font size
@@ -76,12 +75,12 @@ struct OnboardingView: View {
         NavigationStack {
             GeometryReader { geo in
                 ZStack {
-                    // MARK: - Solid Deep Black Base
+                    // Solid Deep Black Base
                     // Guarantees zero white seams or flashing on any device
                     Color.black
                         .ignoresSafeArea()
                     
-                    // MARK: - 1. Full-Screen Dynamically Fitting Background Image
+                    // Full-screen dynamic background image for onboarding
                     ZStack {
                         ForEach(0..<slides.count, id: \.self) { index in
                             if currentSlide == index {
@@ -96,9 +95,7 @@ struct OnboardingView: View {
                     }
                     .animation(.easeInOut(duration: 0.6), value: currentSlide)
                     
-                    // MARK: - 2. Top Smooth Black Vignette Fade
-                    // Melts the top notch / Dynamic Island seamlessly into deep black
-                    // Extended slightly deeper on Slide 0 to dissolve concert lights seamlessly
+                    // Top black gradient vignette for visual blending
                     VStack {
                         LinearGradient(
                             colors: [
@@ -117,8 +114,7 @@ struct OnboardingView: View {
                     .allowsHitTesting(false)
                     .animation(.easeInOut(duration: 0.5), value: currentSlide)
                     
-                    // MARK: - 3. Bottom Smooth Black Gradient Fade
-                    // Melts smoothly from clear into solid deep black under text and buttons
+                    // Bottom gradient fade for text and buttons
                     VStack {
                         Spacer()
                         LinearGradient(
@@ -136,11 +132,11 @@ struct OnboardingView: View {
                     }
                     .allowsHitTesting(false)
                     
-                    // MARK: - 3. UI Content (Middle Text & Stationary Buttons)
+                    // Main UI content for onboarding slides
                     VStack(spacing: 0) {
                         Spacer()
                         
-                        // MARK: - Middle Content (Headline, 3 Dots, Subtitle)
+                        // Middle content: headline, dots, and subtitle
                         VStack(spacing: 0) {
                             // Headline: "Your People" / "Your Memories" / "Your Places"
                             HStack(spacing: 7) {
@@ -180,8 +176,7 @@ struct OnboardingView: View {
                         .padding(.bottom, OnboardingConfig.middleToButtonsSpacing)
                         .animation(.easeInOut(duration: 0.4), value: currentSlide)
                         
-                        // MARK: - Stationary Bottom Buttons
-                        // Fixed in place, never moves or jumps across scenes
+                        // Section with bottom action buttons
                         VStack(spacing: OnboardingConfig.buttonsSpacing) {
                             // 1. Continue with Apple
                             // Adapts dynamically: Light Theme (Solid White) vs Dark Theme (Translucent Glass with White Border)
@@ -280,7 +275,7 @@ struct OnboardingView: View {
         }
     }
     
-    // MARK: - Sign-In Handlers
+    // Handlers for sign-in actions
     private func handleAppleSignIn() {
         let generator = UIImpactFeedbackGenerator(style: .medium)
         generator.impactOccurred()
@@ -299,7 +294,7 @@ struct OnboardingView: View {
     }
 }
 
-// MARK: - 📱 Live Xcode Previews (Light & Dark Themes)
+// Previews for onboarding in light and dark themes
 #Preview("Light Theme") {
     OnboardingView()
         .preferredColorScheme(.light)
@@ -309,3 +304,4 @@ struct OnboardingView: View {
     OnboardingView()
         .preferredColorScheme(.dark)
 }
+

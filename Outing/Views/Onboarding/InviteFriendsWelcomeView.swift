@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Crisp Outlined Text Effect matching Figma Headline
+// Crisp Outlined Text Effect matching Figma Headline
 struct OutlinedText: View {
     let text: String
     let font: Font
@@ -52,15 +52,15 @@ struct OutlinedText: View {
     }
 }
 
-// MARK: - ⚙️ Customizable Layout, Photo Sizes & Positions
+// Customizable Layout, Photo Sizes & Positions
 // You can adjust any photo size, ring size, or avatar offset right here!
 enum InviteFriendsConfig {
-    // 📸 Center Hero Photo (Rounded Rectangle / Squircle shape)
+    // Center Hero Photo (Rounded Rectangle / Squircle shape)
     static var heroWidth: CGFloat = 255 //265  20
     static var heroHeight: CGFloat = 370 //275  - 10
     static var heroCornerRadius: CGFloat = 150       // Rounded corners radius
     
-    // 💫 Radar Concentric Rings (Width x Height)
+    // Radar Concentric Rings (Width x Height)
     static var ring5: CGSize = CGSize(width: 430, height: 590) // Outermost
     static var ring4: CGSize = CGSize(width: 395, height: 540)
     static var ring3: CGSize = CGSize(width: 365, height: 490)
@@ -100,7 +100,7 @@ enum InviteFriendsConfig {
     static var satMidRightHeight: CGFloat = 58
     static var satMidRightOffset: CGSize = CGSize(width: 165, height: -40)
     
-    // 📐 Section Sizing
+    // Section Sizing
     static var radarSectionHeight: CGFloat = 500
     static var buttonHeight: CGFloat = 56
 }
@@ -121,7 +121,7 @@ struct InviteFriendsWelcomeView: View {
                 .ignoresSafeArea()
             
             VStack(spacing: 0) {
-                // MARK: - Top Bar: SKIP Button
+                // Top Bar: SKIP Button
                 HStack {
                     Spacer()
                     Button {
@@ -140,7 +140,7 @@ struct InviteFriendsWelcomeView: View {
                 .padding(.horizontal, 24)
                 .padding(.top, 14)
                 
-                // MARK: - Headline: "Ready to Invite Your Friends?"
+                // Headline: "Ready to Invite Your Friends?"
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Ready to Invite")
                         .font(.system(size: 38, weight: .heavy, design: .rounded))
@@ -166,7 +166,7 @@ struct InviteFriendsWelcomeView: View {
                 
                 Spacer()
                 
-                // MARK: - Expanded Radar Composition (Concentric Rounded Rectangles)
+                // Expanded Radar Composition (Concentric Rounded Rectangles)
                 ZStack {
                     // Concentric rounded-rect rings expanding outward from the hero
                     // Pulse Ring 5 (Outermost)
@@ -202,7 +202,7 @@ struct InviteFriendsWelcomeView: View {
                         .cornerRadius(InviteFriendsConfig.heroCornerRadius)
                         .shadow(color: Color.black.opacity(0.08), radius: 12, y: 4)
                     
-                    // MARK: - 6 Orbiting Satellite Avatars (cornerRadius 80)
+                    // Orbiting Satellite Avatars (cornerRadius 80)
                     // 1. Top Avatar ~ 1 o'clock
                     Image("invite_sat_top")
                         .resizable()
@@ -255,7 +255,7 @@ struct InviteFriendsWelcomeView: View {
                 
                 Spacer()
                 
-                // MARK: - Bottom CTA Button: "Add Friends!"
+                // Bottom CTA Button: "Add Friends!"
                 Button {
                     let generator = UIImpactFeedbackGenerator(style: .medium)
                     generator.impactOccurred()
@@ -292,7 +292,7 @@ struct InviteFriendsWelcomeView: View {
     }
 }
 
-// MARK: - Add Friends Discovery & Search Sheet
+// Add Friends Discovery & Search Sheet
 struct AddFriendsDiscoverySheet: View {
     var onFinish: () -> Void
     
@@ -541,7 +541,7 @@ struct AddFriendsDiscoverySheet: View {
         // Broadcast friend connections
         Task {
             for friendId in selectedFriendIds {
-                _ = await net.sendBump(targetUserId: friendId, actionType: "add_friend")
+                _ = await net.sendProximity(targetUserId: friendId, actionType: "add_friend")
             }
         }
         
@@ -549,7 +549,7 @@ struct AddFriendsDiscoverySheet: View {
     }
 }
 
-// MARK: - 📱 Live Xcode Preview
+
 #Preview("Invite Friends") {
     InviteFriendsWelcomeView()
 }

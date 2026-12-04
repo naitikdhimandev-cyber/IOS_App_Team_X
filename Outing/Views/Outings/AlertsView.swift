@@ -1,7 +1,7 @@
 import SwiftUI
 import MapKit
 
-// MARK: - Alerts Main View (Image 2)
+// Alerts Main View (Image 2)
 struct AlertsView: View {
     @Environment(\.dismiss) private var dismiss
     private var net = NetworkManager.shared
@@ -17,7 +17,7 @@ struct AlertsView: View {
         AuthManager.shared.currentUser?.id
     }
     
-    // MARK: - Computed Outing & Crew Invites (New / Pending)
+    // Computed Outing & Crew Invites (New / Pending)
     var pendingInvites: [OutingDTO] {
         net.outings.filter { $0.isPendingInvite(forUser: currentUserId, userName: currentUserName) }
     }
@@ -108,7 +108,7 @@ struct AlertsView: View {
         }
     }
     
-    // MARK: - Header Section
+    // Header Section
     private var headerSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             // Circular Back Chevron Button
@@ -139,7 +139,7 @@ struct AlertsView: View {
         .padding(.top, 4)
     }
     
-    // MARK: - Pending Invite Card (Image 2)
+    // Pending Invite Card (Image 2)
     @ViewBuilder
     private func inviteAlertCard(outing: OutingDTO) -> some View {
         let hostName = outing.creator_name ?? "Friend"
@@ -222,7 +222,7 @@ struct AlertsView: View {
         .shadow(color: Color.black.opacity(0.04), radius: 8, y: 3)
     }
     
-    // MARK: - Crew Invite Alert Card
+    // Crew Invite Alert Card
     @ViewBuilder
     private func crewInviteAlertCard(crew: CrewDTO) -> some View {
         let creatorUser = net.registeredUsers.first(where: { $0.id == crew.creator_id })
@@ -340,7 +340,7 @@ struct AlertsView: View {
         .shadow(color: Color.black.opacity(0.04), radius: 8, y: 3)
     }
     
-    // MARK: - Generic Activity Row
+    // Generic Activity Row
     private func activityRow(
         avatarName: String,
         attributedText: Text,
@@ -390,7 +390,7 @@ struct AlertsView: View {
     }
 }
 
-// MARK: - Outing Invite Details Sheet (Image 3)
+// Outing Invite Details Sheet (Image 3)
 struct OutingInviteDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
     let outing: OutingDTO
@@ -490,7 +490,7 @@ struct OutingInviteDetailSheet: View {
         }
     }
     
-    // MARK: - 1. Hero Card (Coral Gradient)
+    // 1. Hero Card (Coral Gradient)
     private var heroCard: some View {
         let hostName = outing.creator_name ?? "Host"
         let hostAvatar = NetworkManager.shared.registeredUsers.first(where: { $0.full_name.lowercased() == hostName.lowercased() })?.uiImage
@@ -548,7 +548,7 @@ struct OutingInviteDetailSheet: View {
         .shadow(color: Color(hex: "FF5029").opacity(0.28), radius: 10, y: 5)
     }
     
-    // MARK: - 2. Who's Going Card
+    // Who's Going Card
     private var whosGoingCard: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
@@ -602,7 +602,7 @@ struct OutingInviteDetailSheet: View {
             )
     }
     
-    // MARK: - 3. The Plan Card
+    // 3. The Plan Card
     private var thePlanCard: some View {
         let planNotes = outing.notes.isEmpty
             ? "Bring Uno, card games, and a speaker—grab some snacks & cold drinks on the way! 😎🤘"
@@ -649,7 +649,7 @@ struct OutingInviteDetailSheet: View {
         .shadow(color: Color.black.opacity(0.03), radius: 6, y: 2)
     }
     
-    // MARK: - 4. Map & Location Card
+    // 4. Map & Location Card
     private var mapLocationCard: some View {
         let venueName = outing.venue_name.isEmpty ? "Raipur Park" : outing.venue_name
         let venueAddress = outing.venue_address.isEmpty ? "Meeting spot" : outing.venue_address
@@ -718,7 +718,7 @@ struct OutingInviteDetailSheet: View {
         .shadow(color: Color.black.opacity(0.03), radius: 6, y: 2)
     }
     
-    // MARK: - 5. Bottom Action Button
+    // 5. Bottom Action Button
     private var bottomActionButton: some View {
         HStack(spacing: 12) {
             if !isAlreadyGoing {
@@ -782,7 +782,7 @@ struct OutingInviteDetailSheet: View {
         )
     }
     
-    // MARK: - Actions
+    // Actions
     private func declineOutingAction() {
         HapticFeedbackEngine.impact(.light)
         Task {

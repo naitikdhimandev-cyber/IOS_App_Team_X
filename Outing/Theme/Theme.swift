@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Outing Brand Theme (Orange & Dark Palette)
+// Outing Brand Theme (Orange & Dark Palette)
 enum OutingTheme {
     // Brand Colors
     static let brandOrange = Color(red: 250 / 255, green: 114 / 255, blue: 76 / 255) // #FA724C
@@ -34,7 +34,7 @@ enum OutingTheme {
     }
 }
 
-// MARK: - Custom Button Styles
+// Custom Button Styles
 struct PrimaryButtonStyle: ButtonStyle {
     var isFullWidth: Bool = true
     
@@ -76,7 +76,7 @@ struct SecondaryButtonStyle: ButtonStyle {
     }
 }
 
-// MARK: - Hex Color Extension
+// Hex Color Extension
 extension Color {
     init(hex: String) {
         let hex = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
@@ -103,7 +103,7 @@ extension Color {
     }
 }
 
-// MARK: - Status Badge
+// Status Badge
 struct OutingBadge: View {
     let text: String
     var icon: String? = nil

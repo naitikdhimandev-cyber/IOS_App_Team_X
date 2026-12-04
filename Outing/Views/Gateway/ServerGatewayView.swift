@@ -16,7 +16,7 @@ struct ServerGatewayView: View {
             VStack(spacing: 0) {
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 28) {
-                        // MARK: - Header & Brand Badge
+                        // Header & Brand Badge
                         VStack(spacing: 14) {
                             ZStack {
                                 Circle()
@@ -54,7 +54,7 @@ struct ServerGatewayView: View {
                             }
                         }
                         
-                        // MARK: - Server URL Input Card
+                        // Server URL Input Card
                         VStack(alignment: .leading, spacing: 12) {
                             HStack {
                                 Text("SERVER ENDPOINT")
@@ -142,7 +142,7 @@ struct ServerGatewayView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                         .padding(.horizontal, 20)
                         
-                        // MARK: - Quick Presets
+                        // Quick Presets
                         VStack(alignment: .leading, spacing: 14) {
                             Text("QUICK PRESETS")
                                 .font(.system(size: 11, weight: .bold))
@@ -177,7 +177,7 @@ struct ServerGatewayView: View {
                     .padding(.bottom, 24)
                 }
                 
-                // MARK: - Bottom CTA: Connect & Enter App
+                // Bottom CTA: Connect & Enter App
                 VStack(spacing: 10) {
                     Button {
                         applyAndContinue()

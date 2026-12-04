@@ -3,7 +3,7 @@ import SwiftUI
 import CoreLocation
 import UserNotifications
 
-// MARK: - Real Production DTOs (Direct from SQLite Database)
+// Real Production DTOs (Direct from SQLite Database)
 struct OutingDTO: Codable, Identifiable {
     let id: String
     var title: String
@@ -57,7 +57,7 @@ struct OutingDTO: Codable, Identifiable {
         return rsvps.contains { $0.user_id == uid || $0.user_name.lowercased() == "you" }
     }
     
-    /// Returns true only if the user is the creator OR has accepted/joined the outing (status == 'Going' or 'Maybe').
+    // Returns true only if the user is the creator OR has accepted/joined the outing (status == 'Going' or 'Maybe').
     func isConfirmed(forUser userId: String?, userName: String?) -> Bool {
         if let uid = userId, let cid = creator_id, !cid.isEmpty, cid == uid {
             return true
@@ -84,7 +84,7 @@ struct OutingDTO: Codable, Identifiable {
         return status == "going" || status == "maybe" || status == "accepted"
     }
     
-    /// Returns true if the user has an unaccepted, pending invite for this outing.
+    // Returns true if the user has an unaccepted, pending invite for this outing.
     func isPendingInvite(forUser userId: String?, userName: String?) -> Bool {
         if let uid = userId, let cid = creator_id, !cid.isEmpty, cid == uid {
             return false
@@ -302,8 +302,8 @@ struct FriendLocationDTO: Codable, Identifiable {
     }
 }
 
-// MARK: - Bump Proximity Event DTO
-struct BumpEventDTO: Codable, Identifiable {
+// Proximity Proximity Event DTO
+struct ProximityEventDTO: Codable, Identifiable {
     let id: String
     let sender_id: String
     let sender_name: String
@@ -314,7 +314,7 @@ struct BumpEventDTO: Codable, Identifiable {
     let timestamp: String
 }
 
-// MARK: - Live Hangout Alert / ETA DTO
+// Live Hangout Alert / ETA DTO
 struct LiveHangoutAlertDTO: Codable, Identifiable {
     var id: String { "\(outing_id)_\(user_id)_\(timestamp)" }
     let outing_id: String
@@ -326,7 +326,7 @@ struct LiveHangoutAlertDTO: Codable, Identifiable {
     let timestamp: String
 }
 
-// MARK: - Real Friend Request DTO
+// Real Friend Request DTO
 struct FriendRequestDTO: Codable, Identifiable {
     let id: String
     let sender_id: String
@@ -361,7 +361,7 @@ struct FriendRequestDTO: Codable, Identifiable {
     }
 }
 
-// MARK: - Fast Offline Disk & Memory Cache Engine
+// Fast Offline Disk & Memory Cache Engine
 final class OutingDiskCache {
     static let shared = OutingDiskCache()
     private let fileManager = FileManager.default
@@ -453,7 +453,7 @@ final class OutingDiskCache {
     }
 }
 
-// MARK: - Reusable High-Speed Cached Remote Image Component
+// Reusable High-Speed Cached Remote Image Component
 struct CachedRemoteImage<Placeholder: View>: View {
     let urlString: String?
     let cacheKey: String?
@@ -498,7 +498,7 @@ struct CachedRemoteImage<Placeholder: View>: View {
     }
 }
 
-// MARK: - Real Dynamic Explore Spots DTO
+// Real Dynamic Explore Spots DTO
 struct ExploreSpotDTO: Codable, Identifiable {
     let id: String
     let name: String
@@ -534,7 +534,7 @@ struct ExploreSpotDTO: Codable, Identifiable {
     }
 }
 
-// MARK: - Real Moments & Memories DTO
+// Real Moments & Memories DTO
 struct MemoryDTO: Codable, Identifiable {
     let id: String
     let outing_id: String
@@ -573,7 +573,7 @@ struct MemoryDTO: Codable, Identifiable {
     }
 }
 
-// MARK: - Story & Memory Highlights DTO
+// Story & Memory Highlights DTO
 struct HighlightItemDTO: Codable, Identifiable {
     let id: String
     var image_url: String?
@@ -611,7 +611,7 @@ struct HighlightDTO: Codable, Identifiable {
     }
 }
 
-// MARK: - Shared Friend Memory Final Places DTO (Privacy Protected - Zero People / No RSVPs)
+// Shared Friend Memory Final Places DTO (Privacy Protected - Zero People / No RSVPs)
 struct SharedMemoryPlacesDTO: Codable, Identifiable {
     var id: String { memory_id }
     let memory_id: String
@@ -638,7 +638,7 @@ struct SharedPlaceItemDTO: Codable, Identifiable {
     let image_url: String?
 }
 
-// MARK: - Real Registered User DTO
+// Real Registered User DTO
 struct UserDTO: Codable, Identifiable {
     let id: String
     let username: String
@@ -656,7 +656,7 @@ struct UserDTO: Codable, Identifiable {
     }
 }
 
-// MARK: - Crew Member Item DTO
+// Crew Member Item DTO
 struct CrewMemberItemDTO: Codable, Identifiable {
     var id: String { user_id }
     let user_id: String
@@ -664,7 +664,7 @@ struct CrewMemberItemDTO: Codable, Identifiable {
     var status: String?
 }
 
-// MARK: - Crew Outing Summary DTO
+// Crew Outing Summary DTO
 struct CrewOutingItemDTO: Codable, Identifiable {
     let id: String
     let title: String
@@ -675,7 +675,7 @@ struct CrewOutingItemDTO: Codable, Identifiable {
     let notes: String?
 }
 
-// MARK: - Real Server Synced Crew DTO
+// Real Server Synced Crew DTO
 struct CrewDTO: Codable, Identifiable {
     let id: String
     var name: String
@@ -701,7 +701,7 @@ struct CrewDTO: Codable, Identifiable {
         return nil
     }
     
-    /// Returns true only if the user is the creator OR has accepted membership
+    // Returns true only if the user is the creator OR has accepted membership
     func isConfirmed(forUser userId: String?) -> Bool {
         guard let uid = userId, !uid.isEmpty else { return false }
         if let cid = creator_id, cid == uid { return true }
@@ -713,7 +713,7 @@ struct CrewDTO: Codable, Identifiable {
         return false
     }
     
-    /// Returns true only if the user was invited to this crew and has not accepted yet
+    // Returns true only if the user was invited to this crew and has not accepted yet
     func isPendingInvite(forUser userId: String?) -> Bool {
         guard let uid = userId, !uid.isEmpty else { return false }
         if let cid = creator_id, cid == uid { return false }
@@ -726,7 +726,7 @@ struct CrewDTO: Codable, Identifiable {
     }
 }
 
-// MARK: - Instagram-Style Story DTO
+// Instagram-Style Story DTO
 struct StoryDTO: Codable, Identifiable {
     let id: String
     let user_id: String
@@ -767,7 +767,7 @@ private let defaultServerBaseURL = "http://127.0.0.1:8000"
 private let defaultServerBaseURL = "http://172.20.10.5:8000"
 #endif
 
-// MARK: - Central Real-Time Store & Sync Engine
+// Central Real-Time Store & Sync Engine
 @Observable
 final class NetworkManager {
     static let shared = NetworkManager()
@@ -805,7 +805,7 @@ final class NetworkManager {
     var stories: [StoryDTO] = []
     var exploreSpots: [ExploreSpotDTO] = []
     var pendingFriendRequests: [FriendRequestDTO] = []
-    var incomingBump: BumpEventDTO? = nil
+    var incomingProximity: ProximityEventDTO? = nil
     var incomingLiveAlert: LiveHangoutAlertDTO? = nil
     var activeOutingETAs: [String: [String: LiveHangoutAlertDTO]] = [:]
     var isConnectedToServer: Bool = false
@@ -899,7 +899,7 @@ final class NetworkManager {
         connectWebSocket()
     }
     
-    // MARK: - Fetch Isolated Real Outings for Current User from SQLite
+    // Fetch Isolated Real Outings for Current User from SQLite
     func fetchOutings() async {
         let currentUserId = AuthManager.shared.currentUser?.id
         var urlString = "\(baseURLString)/api/outings"
@@ -925,7 +925,7 @@ final class NetworkManager {
         }
     }
     
-    // MARK: - Fetch Real Mutual Friends from SQLite
+    // Fetch Real Mutual Friends from SQLite
     func fetchFriends() async {
         guard let currentUserId = AuthManager.shared.currentUser?.id, !currentUserId.isEmpty else { return }
         guard let url = URL(string: "\(baseURLString)/api/friends?user_id=\(currentUserId)") else { return }
@@ -943,7 +943,7 @@ final class NetworkManager {
         }
     }
     
-    // MARK: - Fetch Live Friend Locations from SQLite
+    // Fetch Live Friend Locations from SQLite
     func fetchFriendLocations() async {
         guard let url = URL(string: "\(baseURLString)/api/friends/locations") else { return }
         do {
@@ -960,7 +960,7 @@ final class NetworkManager {
         }
     }
     
-    // MARK: - Fetch Real Memories & Photos
+    // Fetch Real Memories & Photos
     func fetchMemories() async {
         let currentUserId = AuthManager.shared.currentUser?.id
         var urlString = "\(baseURLString)/api/memories"
@@ -982,7 +982,7 @@ final class NetworkManager {
         }
     }
     
-    // MARK: - Fetch Places Visited from Friend's Shared Memory (Privacy-Guaranteed)
+    // Fetch Places Visited from Friend's Shared Memory (Privacy-Guaranteed)
     func fetchMemoryPlaces(memoryId: String) async -> SharedMemoryPlacesDTO? {
         guard let url = URL(string: "\(baseURLString)/api/memories/\(memoryId)/places") else { return nil }
         do {
@@ -996,7 +996,7 @@ final class NetworkManager {
         return nil
     }
     
-    // MARK: - Fetch Dynamic Explore Spots from Server
+    // Fetch Dynamic Explore Spots from Server
     func fetchExploreSpots() async {
         guard let url = URL(string: "\(baseURLString)/api/explore") else { return }
         do {
@@ -1013,7 +1013,7 @@ final class NetworkManager {
         }
     }
     
-    // MARK: - State Management
+    // State Management
     func resetLocalState() {
         self.outings = []
         self.memories = []
@@ -1048,7 +1048,7 @@ final class NetworkManager {
         OutingDiskCache.shared.save(self.highlights, forKey: "highlights")
     }
     
-    // MARK: - Fetch Real Registered Friends & Users
+    // Fetch Real Registered Friends & Users
     func fetchRegisteredUsers() async {
         guard let url = URL(string: "\(baseURLString)/api/users") else { return }
         do {
@@ -1065,7 +1065,7 @@ final class NetworkManager {
         }
     }
     
-    // MARK: - Update Real User Profile in Database & Server
+    // Update Real User Profile in Database & Server
     func updateUserProfile(userId: String, fullName: String, username: String, city: String, phoneNumber: String? = nil, bio: String, avatarColor: String, profileImageBase64: String?) async -> Bool {
         guard let url = URL(string: "\(baseURLString)/api/users/profile") else { return false }
         var request = URLRequest(url: url)
@@ -1113,7 +1113,7 @@ final class NetworkManager {
         return false
     }
     
-    // MARK: - Real Synced Crews CRUD
+    // Real Synced Crews CRUD
     func fetchCrews() async {
         let currentUserId = AuthManager.shared.currentUser?.id
         var urlString = "\(baseURLString)/api/crews"
@@ -1171,7 +1171,7 @@ final class NetworkManager {
         return false
     }
     
-    // MARK: - Respond to Crew Invite (Accept or Decline)
+    // Respond to Crew Invite (Accept or Decline)
     func respondCrewInvite(crewId: String, accept: Bool) async -> Bool {
         guard let userId = AuthManager.shared.currentUser?.id else { return false }
         guard let url = URL(string: "\(baseURLString)/api/crews/\(crewId)/respond") else { return false }
@@ -1288,7 +1288,7 @@ final class NetworkManager {
         return false
     }
     
-    // MARK: - Real Instagram-Style Stories
+    // Real Instagram-Style Stories
     func fetchStories() async {
         guard let url = URL(string: "\(baseURLString)/api/stories") else { return }
         do {
@@ -1377,7 +1377,7 @@ final class NetworkManager {
         return false
     }
     
-    // MARK: - Outing Edit & Delete
+    // Outing Edit & Delete
     func updateOuting(outingId: String, title: String, date: String, venueName: String, venueCategory: String, venueAddress: String, notes: String, imageUrl: String? = nil) async -> Bool {
         guard let url = URL(string: "\(baseURLString)/api/outings/\(outingId)") else { return false }
         var request = URLRequest(url: url)
@@ -1444,7 +1444,7 @@ final class NetworkManager {
         return false
     }
     
-    // MARK: - Leave Outing
+    // Leave Outing
     func leaveOuting(outingId: String) async -> Bool {
         guard let currentUser = AuthManager.shared.currentUser else { return false }
         let userId = currentUser.id
@@ -1478,7 +1478,7 @@ final class NetworkManager {
         return false
     }
     
-    // MARK: - Remove Friend
+    // Remove Friend
     func removeFriend(friendId: String) async -> Bool {
         guard let currentUserId = AuthManager.shared.currentUser?.id else { return false }
         // Optimistic removal
@@ -1504,7 +1504,7 @@ final class NetworkManager {
         return false
     }
     
-    // MARK: - Upload Real Memory / Photo to Server
+    // Upload Real Memory / Photo to Server
     func uploadMemory(outingId: String, caption: String, image: UIImage) async -> Bool {
         guard let url = URL(string: "\(baseURLString)/api/outings/\(outingId)/memories") else { return false }
         guard let currentUser = AuthManager.shared.currentUser else { return false }
@@ -1543,7 +1543,7 @@ final class NetworkManager {
         return false
     }
     
-    // MARK: - Create Real Outing in Database
+    // Create Real Outing in Database
     func createOuting(title: String, eventDate: Date, venueName: String, venueCategory: String, venueAddress: String, notes: String, imageUrl: String? = nil) async -> Bool {
         guard let url = URL(string: "\(baseURLString)/api/outings") else { return false }
         var request = URLRequest(url: url)
@@ -1580,7 +1580,7 @@ final class NetworkManager {
         return false
     }
     
-    // MARK: - Post Real Chat Message to Database (Optimistic & Offline-Safe)
+    // Post Real Chat Message to Database (Optimistic & Offline-Safe)
     func postChatMessage(outingId: String, senderName: String, text: String) async {
         let senderId = AuthManager.shared.currentUser?.id ?? "local-user"
         let tempId = UUID().uuidString
@@ -1630,7 +1630,7 @@ final class NetworkManager {
         }
     }
     
-    // MARK: - Delete Card / Finalized Decision (Host Controlled)
+    // Delete Card / Finalized Decision (Host Controlled)
     func deleteCard(outingId: String, cardId: String, userId: String) async -> Bool {
         await MainActor.run {
             if let outingIndex = self.outings.firstIndex(where: { $0.id == outingId }) {
@@ -1659,7 +1659,7 @@ final class NetworkManager {
         return true
     }
     
-    // MARK: - Update Card Details (Editable Decision)
+    // Update Card Details (Editable Decision)
     func updateCard(outingId: String, cardId: String, name: String, category: String, timing: String, locationDescription: String) async -> Bool {
         await MainActor.run {
             if let outingIndex = self.outings.firstIndex(where: { $0.id == outingId }),
@@ -1714,7 +1714,7 @@ final class NetworkManager {
         return true
     }
     
-    // MARK: - Vote Real Card in Database (Optimistic & Reactive)
+    // Vote Real Card in Database (Optimistic & Reactive)
     func voteCard(outingId: String, cardId: String) async {
         let userId = AuthManager.shared.currentUser?.id ?? "guest"
         let userName = AuthManager.shared.currentUser?.fullName ?? ""
@@ -1766,7 +1766,7 @@ final class NetworkManager {
         }
     }
     
-    // MARK: - Add Real Card to Database (with on-device Link Metadata)
+    // Add Real Card to Database (with on-device Link Metadata)
     func addCard(outingId: String, name: String, category: String, timing: String, locationDescription: String = "Location / Link", linkUrl: String? = nil, linkTitle: String? = nil, linkImageUrl: String? = nil) async {
         guard let url = URL(string: "\(baseURLString)/api/outings/\(outingId)/cards") else { return }
         var request = URLRequest(url: url)
@@ -1804,7 +1804,7 @@ final class NetworkManager {
         }
     }
     
-    // MARK: - Lock Card with Member Consensus ("Swipe to Lock")
+    // Lock Card with Member Consensus ("Swipe to Lock")
     func lockCard(outingId: String, cardId: String, userId: String? = nil) async -> Bool {
         let uid = userId ?? AuthManager.shared.currentUser?.id ?? "local-user"
         
@@ -1847,7 +1847,7 @@ final class NetworkManager {
         return false
     }
     
-    // MARK: - Invite Entire Crew to Outing in 1 Tap
+    // Invite Entire Crew to Outing in 1 Tap
     func inviteCrewToOuting(outingId: String, crewId: String) async -> Bool {
         guard let url = URL(string: "\(baseURLString)/api/outings/\(outingId)/invite_crew/\(crewId)") else { return false }
         var request = URLRequest(url: url)
@@ -1864,7 +1864,7 @@ final class NetworkManager {
         return false
     }
     
-    // MARK: - Add Real Card Directly from Shared Place URL (Zomato / Google Maps / Instagram)
+    // Add Real Card Directly from Shared Place URL (Zomato / Google Maps / Instagram)
     func addCardFromUrl(outingId: String, url: String, sharedBy: String? = nil) async -> CardDTO? {
         let clean = extractCleanUrl(from: url)
         guard let endpoint = URL(string: "\(baseURLString)/api/outings/\(outingId)/cards/from_url") else { return nil }
@@ -1901,7 +1901,7 @@ final class NetworkManager {
         return nil
     }
 
-    // MARK: - Smart Place Engine Extraction
+    // Smart Place Engine Extraction
     func extractSmartPlace(url: String, sharedBy: String? = nil) async -> SmartPlaceDetailDTO? {
         let clean = extractCleanUrl(from: url)
         guard let endpoint = URL(string: "\(baseURLString)/api/smart-engine/extract") else { return nil }
@@ -1928,7 +1928,7 @@ final class NetworkManager {
         return nil
     }
 
-    // MARK: - Configure Smart Engine AI Key (Velona / Gemini)
+    // Configure Smart Engine AI Key (Velona / Gemini)
     func configureSmartEngineAIKey(apiKey: String, provider: String = "gemini") async -> Bool {
         guard let endpoint = URL(string: "\(baseURLString)/api/smart-engine/config") else { return false }
         var request = URLRequest(url: endpoint)
@@ -1949,7 +1949,7 @@ final class NetworkManager {
         }
     }
     
-    // MARK: - Update Real RSVP in Database
+    // Update Real RSVP in Database
     func updateRSVP(outingId: String, userName: String, status: String) async {
         guard let url = URL(string: "\(baseURLString)/api/outings/\(outingId)/rsvp") else { return }
         var request = URLRequest(url: url)
@@ -1972,9 +1972,9 @@ final class NetworkManager {
         }
     }
     
-    // MARK: - Bump / Proximity Shake API (Real-Time Nudge & Vibrate)
-    func sendBump(targetUserId: String, actionType: String, outingId: String? = nil, outingTitle: String? = nil) async -> Bool {
-        guard let url = URL(string: "\(baseURLString)/api/bump/send") else { return false }
+    // Proximity / Proximity Shake API (Real-Time Nudge & Vibrate)
+    func sendProximity(targetUserId: String, actionType: String, outingId: String? = nil, outingTitle: String? = nil) async -> Bool {
+        guard let url = URL(string: "\(baseURLString)/api/proximity/send") else { return false }
         guard let currentUser = AuthManager.shared.currentUser else { return false }
         
         var request = URLRequest(url: url)
@@ -1998,13 +1998,13 @@ final class NetworkManager {
                 return true
             }
         } catch {
-            print("Send bump error: \(error)")
+            print("Send proximity error: \(error)")
         }
         return false
     }
     
-    func respondBump(senderId: String, action: String, actionType: String, outingId: String? = nil) async -> Bool {
-        guard let url = URL(string: "\(baseURLString)/api/bump/respond") else { return false }
+    func respondProximity(senderId: String, action: String, actionType: String, outingId: String? = nil) async -> Bool {
+        guard let url = URL(string: "\(baseURLString)/api/proximity/respond") else { return false }
         guard let currentUser = AuthManager.shared.currentUser else { return false }
         
         var request = URLRequest(url: url)
@@ -2030,12 +2030,12 @@ final class NetworkManager {
                 return true
             }
         } catch {
-            print("Respond bump error: \(error)")
+            print("Respond proximity error: \(error)")
         }
         return false
     }
     
-    // MARK: - Fetch Real Pending Friend Requests
+    // Fetch Real Pending Friend Requests
     func fetchPendingFriendRequests() async {
         guard let userId = AuthManager.shared.currentUser?.id else { return }
         guard let url = URL(string: "\(baseURLString)/api/friends/requests?user_id=\(userId)") else { return }
@@ -2053,7 +2053,7 @@ final class NetworkManager {
         }
     }
     
-    // MARK: - Respond to Friend Request (Accept or Decline)
+    // Respond to Friend Request (Accept or Decline)
     func respondFriendRequest(requestId: String, senderId: String, action: String) async -> Bool {
         guard let currentUser = AuthManager.shared.currentUser else { return false }
         guard let url = URL(string: "\(baseURLString)/api/friends/requests/respond") else { return false }
@@ -2112,7 +2112,7 @@ final class NetworkManager {
         }
     }
     
-    // MARK: - Update Live Status / ETA in Database
+    // Update Live Status / ETA in Database
     func updateFriendStatus(name: String, statusText: String = "Active", etaMinutes: Int = 0, isAtVenue: Bool = false, latitude: Double? = nil, longitude: Double? = nil, distanceKm: Double? = nil) async {
         let userId = AuthManager.shared.currentUser?.id ?? "local-user"
         let isGhost = UserDefaults.standard.bool(forKey: "isGhostModeEnabled")
@@ -2167,7 +2167,7 @@ final class NetworkManager {
         }
     }
     
-    // MARK: - Send Real-Time Live Hangout ETA Notification
+    // Send Real-Time Live Hangout ETA Notification
     func sendOnMyWay(outingId: String, etaMinutes: Int = 20) async {
         guard let currentUserId = AuthManager.shared.currentUser?.id,
               let currentUserName = AuthManager.shared.currentUser?.fullName else { return }
@@ -2203,7 +2203,7 @@ final class NetworkManager {
     
     private var isConnectingWebSocket = false
     
-    // MARK: - Real-Time WebSocket Connection
+    // Real-Time WebSocket Connection
     func connectWebSocket() {
         guard let url = URL(string: baseURLString) else { return }
         
@@ -2438,19 +2438,19 @@ final class NetworkManager {
                     }
                 }
                 
-            case "device_bumped":
-                if let bumpData = json["data"] as? [String: Any],
-                   let rawData = try? JSONSerialization.data(withJSONObject: bumpData),
-                   let bump = try? JSONDecoder().decode(BumpEventDTO.self, from: rawData) {
+            case "device_proximity":
+                if let proximityData = json["data"] as? [String: Any],
+                   let rawData = try? JSONSerialization.data(withJSONObject: proximityData),
+                   let proximity = try? JSONDecoder().decode(ProximityEventDTO.self, from: rawData) {
                     let currentUserId = AuthManager.shared.currentUser?.id
-                    if bump.target_user_id == currentUserId {
-                        self.incomingBump = bump
+                    if proximity.target_user_id == currentUserId {
+                        self.incomingProximity = proximity
                         HapticFeedbackEngine.incomingWavePattern()
                         await self.fetchPendingFriendRequests()
                     }
                 }
                 
-            case "bump_responded":
+            case "proximity_responded":
                 if let respData = json["data"] as? [String: Any],
                    let senderId = respData["sender_id"] as? String,
                    let action = respData["action"] as? String {

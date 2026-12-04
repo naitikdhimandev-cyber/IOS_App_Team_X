@@ -2,8 +2,9 @@ import SwiftUI
 import CoreImage
 import EventKit
 import UserNotifications
+import Combine
 
-// MARK: - Production-Ready, Feature-Rich Settings Screen
+// Main settings screen with all features
 struct SettingsView: View {
     @State private var net = NetworkManager.shared
     @State private var auth = AuthManager.shared
@@ -15,7 +16,7 @@ struct SettingsView: View {
     
     // Notifications & Hangouts
     @AppStorage("notifyOutingInvites") private var notifyOutingInvites = true
-    @AppStorage("notifyNearbyBumps") private var notifyNearbyBumps = true
+    @AppStorage("notifyNearbyProximityAlerts") private var notifyNearbyProximityAlerts = true
     @AppStorage("notifyPhotoTags") private var notifyPhotoTags = true
     @AppStorage("syncToAppleCalendar") private var syncToAppleCalendar = true
     @AppStorage("autoJoinCrewOutings") private var autoJoinCrewOutings = false
@@ -136,7 +137,7 @@ struct SettingsView: View {
         }
     }
     
-    // MARK: - Section 1: User Profile Section
+    // Section for displaying and editing user profile
     @ViewBuilder
     private var profileSection: some View {
         Section {
@@ -145,7 +146,7 @@ struct SettingsView: View {
         }
     }
     
-    // MARK: - Section 2: Friend Pass & Share Link
+    // Section for friend pass and sharing link
     @ViewBuilder
     private var friendPassSection: some View {
         Section(header: Text("FRIEND PASS & INVITE").font(.caption.bold())) {
@@ -197,7 +198,7 @@ struct SettingsView: View {
         }
     }
     
-    // MARK: - Section 3: Location Privacy
+    // Section for location and privacy settings
     @ViewBuilder
     private var locationPrivacySection: some View {
         Section(header: Text("MAP & LOCATION PRIVACY").font(.caption.bold())) {
@@ -254,7 +255,7 @@ struct SettingsView: View {
         }
     }
     
-    // MARK: - Section 4: Hangouts & Calendar
+    // Section for hangouts and calendar settings
     @ViewBuilder
     private var hangoutsSection: some View {
         Section(header: Text("HANGOUTS & CALENDAR").font(.caption.bold())) {
@@ -297,7 +298,7 @@ struct SettingsView: View {
         }
     }
     
-    // MARK: - Section 5: Notifications
+    // Section for notification settings
     @ViewBuilder
     private var notificationsSection: some View {
         Section(header: Text("NOTIFICATIONS").font(.caption.bold())) {
@@ -315,16 +316,16 @@ struct SettingsView: View {
                 if newValue { requestNotificationPermission() }
             }
             
-            Toggle(isOn: $notifyNearbyBumps) {
+            Toggle(isOn: $notifyNearbyProximityAlerts) {
                 HStack(spacing: 12) {
                     Image(systemName: "bolt.horizontal.fill")
                         .foregroundColor(OutingTheme.brandOrange)
-                    Text("Phone Bump & Quick Add Alerts")
+                    Text("Phone Proximity & Quick Add Alerts")
                         .font(.subheadline.bold())
                 }
             }
             .tint(OutingTheme.brandOrange)
-            .onChange(of: notifyNearbyBumps) { _, newValue in
+            .onChange(of: notifyNearbyProximityAlerts) { _, newValue in
                 triggerImpact(.light)
                 if newValue { requestNotificationPermission() }
             }
@@ -345,7 +346,7 @@ struct SettingsView: View {
         }
     }
     
-    // MARK: - Section 6: Appearance & Feedback
+    // Section for appearance and feedback settings
     @ViewBuilder
     private var appearanceSection: some View {
         Section(header: Text("APPEARANCE & EXPERIENCE").font(.caption.bold())) {
@@ -376,7 +377,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Vibration & Haptics")
                             .font(.subheadline.bold())
-                        Text("Feel taps on voting, card locks, and bumps")
+                        Text("Feel taps on voting, card locks, and proximity alerts")
                             .font(.caption2)
                             .foregroundColor(OutingTheme.secondaryText)
                     }
@@ -398,7 +399,7 @@ struct SettingsView: View {
         }
     }
     
-    // MARK: - Section 7: Storage & Offline Cache
+    // Section for storage and offline cache settings
     @ViewBuilder
     private var storageSection: some View {
         Section(header: Text("STORAGE & CACHING").font(.caption.bold())) {
@@ -430,7 +431,7 @@ struct SettingsView: View {
         }
     }
     
-    // MARK: - Section 8: Server Connection
+    // Section for backend server and real-time settings
     @ViewBuilder
     private var serverSection: some View {
         Section(header: Text("BACKEND SERVER & REAL-TIME").font(.caption.bold())) {
@@ -471,7 +472,7 @@ struct SettingsView: View {
         }
     }
     
-    // MARK: - Section 9: About & Support
+    // Section for about and support information
     @ViewBuilder
     private var aboutSection: some View {
         Section(header: Text("ABOUT & SUPPORT").font(.caption.bold())) {
@@ -537,7 +538,7 @@ struct SettingsView: View {
         }
     }
     
-    // MARK: - Section 10: Account Actions
+    // Section for account actions (logout, delete)
     @ViewBuilder
     private var accountActionsSection: some View {
         Section {
@@ -566,7 +567,7 @@ struct SettingsView: View {
         }
     }
     
-    // MARK: - Profile Hero Card View
+    // View for profile hero card
     private var profileHeroCard: some View {
         VStack(spacing: 14) {
             HStack(spacing: 16) {
@@ -680,7 +681,7 @@ struct SettingsView: View {
         }
     }
     
-    // MARK: - Feedback Sheet View
+    // View shown for submitting feedback
     private var feedbackSheetView: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 18) {
@@ -732,7 +733,7 @@ struct SettingsView: View {
         }
     }
     
-    // MARK: - Privacy Policy Sheet
+    // View for privacy policy information
     private var privacyPolicySheetView: some View {
         NavigationStack {
             ScrollView {
@@ -780,7 +781,7 @@ struct SettingsView: View {
         }
     }
     
-    // MARK: - Terms Sheet
+    // View for terms of service information
     private var termsSheetView: some View {
         NavigationStack {
             ScrollView {
@@ -808,7 +809,7 @@ struct SettingsView: View {
         }
     }
     
-    // MARK: - Helper Actions
+    // Helper actions and support functions
     private func triggerHaptic(_ type: UINotificationFeedbackGenerator.FeedbackType) {
         guard isHapticsEnabled else { return }
         let gen = UINotificationFeedbackGenerator()
@@ -878,7 +879,7 @@ struct SettingsView: View {
     }
 }
 
-// MARK: - My Personal QR Code Sheet View
+// Sheet view for displaying personal QR code
 struct MyQRCodeSheetView: View {
     let user: UserAccount?
     @Environment(\.dismiss) private var dismiss
@@ -1017,3 +1018,4 @@ struct MyQRCodeSheetView: View {
         return UIImage(cgImage: cgImage)
     }
 }
+

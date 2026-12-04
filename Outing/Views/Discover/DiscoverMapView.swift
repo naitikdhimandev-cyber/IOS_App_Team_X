@@ -1,8 +1,9 @@
 import SwiftUI
 import MapKit
 import CoreLocation
+import Combine
 
-// MARK: - Real CoreLocation GPS Engine
+// Real CoreLocation GPS Engine
 final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let shared = LocationManager()
     
@@ -60,7 +61,7 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
     }
 }
 
-// MARK: - Real Road Route Model (Turn-by-Turn Practical Street Navigation)
+// Real Road Route Model (Turn-by-Turn Practical Street Navigation)
 struct MemberRealRoute: Identifiable {
     let id: String
     let name: String
@@ -83,7 +84,7 @@ struct MemberRealRoute: Identifiable {
     }
 }
 
-// MARK: - Discover Map View Screen
+// Discover Map View Screen
 struct DiscoverMapView: View {
     var focusedSpot: ExploreSpotDTO? = nil
     var onDismiss: (() -> Void)? = nil
@@ -245,7 +246,7 @@ struct DiscoverMapView: View {
         }
     }
     
-    // MARK: - Map Pin Annotations
+    // Helper views for map pin annotations
     @ViewBuilder
     private func friendAnnotationPin(_ friend: FriendLocationDTO) -> some View {
         Button {
@@ -400,7 +401,7 @@ struct DiscoverMapView: View {
         }
     }
     
-    // MARK: - Top Overlay Controls (Header with Back Button & Separate Filter Row)
+    // Top overlay with back button and filter row
     private var topOverlayControls: some View {
         VStack(spacing: 10) {
             // 1. Top Header Bar: [ Back Chevron ]  [ Radar & Live Map Title ]  [ GPS / Recenter ]
@@ -529,7 +530,7 @@ struct DiscoverMapView: View {
         .padding(.top, 8)
     }
     
-    // MARK: - Bottom Cards Overlay
+    // Overlay at bottom showing detail cards for spots or friends
     private var bottomCardsOverlay: some View {
         VStack(spacing: 12) {
             if let spot = selectedSpot {
@@ -541,7 +542,7 @@ struct DiscoverMapView: View {
         }
     }
     
-    // MARK: - Restaurant / Venue Detail Card
+    // Card showing restaurant or venue details
     @ViewBuilder
     private func restaurantDetailCard(spot: ExploreSpotDTO) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -670,7 +671,7 @@ struct DiscoverMapView: View {
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
     
-    // MARK: - Friend Detail Card
+    // Card showing friend location and details
     @ViewBuilder
     private func friendDetailCard(friend: FriendLocationDTO) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -795,7 +796,7 @@ struct DiscoverMapView: View {
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
     
-    // MARK: - Helper Functions
+    // Helper functions for routes and actions
     func formattedRealDistance(to coordinate: CLLocationCoordinate2D) -> String {
         if let route = spotRoute, abs(coordinate.latitude - (selectedSpot?.latitude ?? 0)) < 0.0001 {
             return "\(route.formattedDistance) via road • \(route.formattedTime)"
@@ -968,7 +969,7 @@ struct DiscoverMapView: View {
 }
 
 
-// MARK: - Add Spot to Existing Outing Sheet
+// Sheet to add a spot to an existing outing
 struct AddSpotToOutingSheet: View {
     let spot: ExploreSpotDTO
     @Environment(\.dismiss) private var dismiss
@@ -1029,7 +1030,7 @@ struct AddSpotToOutingSheet: View {
         }
     }
     
-    // MARK: - Spot Preview at Top
+    // Spot Preview at Top
     private var spotPreviewHeader: some View {
         HStack(spacing: 14) {
             // Spot thumbnail
@@ -1083,7 +1084,7 @@ struct AddSpotToOutingSheet: View {
         .padding(.vertical, 14)
     }
     
-    // MARK: - Empty State
+    // Empty State
     private var emptyOutingsView: some View {
         VStack(spacing: 16) {
             Spacer()
@@ -1121,7 +1122,7 @@ struct AddSpotToOutingSheet: View {
         }
     }
     
-    // MARK: - Outings List
+    // Outings List
     private var outingsList: some View {
         ScrollView {
             VStack(spacing: 0) {
@@ -1146,7 +1147,7 @@ struct AddSpotToOutingSheet: View {
         }
     }
     
-    // MARK: - Each Outing Row
+    // Each Outing Row
     @ViewBuilder
     private func outingRow(_ outing: OutingDTO) -> some View {
         let isAdded = addedToOutingId == outing.id
@@ -1235,7 +1236,7 @@ struct AddSpotToOutingSheet: View {
         .disabled(isAdding || isAdded)
     }
     
-    // MARK: - Fallback Thumbnail
+    // Fallback Thumbnail
     private func outingFallbackThumb(_ outing: OutingDTO) -> some View {
         RoundedRectangle(cornerRadius: 10, style: .continuous)
             .fill(
@@ -1253,7 +1254,7 @@ struct AddSpotToOutingSheet: View {
             )
     }
     
-    // MARK: - Add Spot as Card
+    // Add Spot as Card
     private func addSpotAsCard(to outing: OutingDTO) {
         isAdding = true
         let haptic = UIImpactFeedbackGenerator(style: .medium)
@@ -1289,3 +1290,4 @@ struct AddSpotToOutingSheet: View {
         }
     }
 }
+

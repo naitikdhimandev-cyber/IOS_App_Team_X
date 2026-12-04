@@ -1,10 +1,10 @@
 import SwiftUI
 import MapKit
 
-// MARK: - Outings Home Tab Customizable Configuration
-/// ⚙️ TWEAK ANY VARIABLE BELOW TO CUSTOMIZE SIZES, FONTS, CORNER RADII, PADDINGS, AND COLORS.
+// Outings Home Tab customization settings
+// TWEAK ANY VARIABLE BELOW TO CUSTOMIZE SIZES, FONTS, CORNER RADII, PADDINGS, AND COLORS.
 public enum OutingsHomeConfig {
-    // MARK: 1. Main Header Typography & Sizes
+    // Main header font and size settings
     public static var headlineFontSize: CGFloat = 34
     public static var headlineTracking: CGFloat = -0.5
     public static var subtitleFontSize: CGFloat = 11
@@ -12,7 +12,7 @@ public enum OutingsHomeConfig {
     public static var createButtonSize: CGFloat = 52
     public static var createButtonPlusIconSize: CGFloat = 20
     
-    // MARK: 2. Hero Card Dimensions & Typography
+    // Settings for hero card size and font
     public static var heroCardHeight: CGFloat = 220
     public static var heroCardCornerRadius: CGFloat = 26
     public static var heroTitleFontSize: CGFloat = 26
@@ -22,7 +22,7 @@ public enum OutingsHomeConfig {
     public static var heroAvatarOverlap: CGFloat = -10
     public static var heroBadgeSize: CGFloat = 22
     
-    // MARK: 3. Upcoming Outings Horizontal Slider
+    // Settings for upcoming outings slider
     public static var upcomingCardWidth: CGFloat = 185
     public static var upcomingCardHeight: CGFloat = 160
     public static var upcomingCardCornerRadius: CGFloat = 22
@@ -32,23 +32,23 @@ public enum OutingsHomeConfig {
     public static var upcomingAvatarOverlap: CGFloat = -8
     public static var upcomingBadgeSize: CGFloat = 22
     
-    // MARK: 4. Explore Cards (Venues & Spots)
+    // Settings for explore cards
     public static var exploreCardWidth: CGFloat = 180
     public static var exploreCardHeight: CGFloat = 145
     public static var exploreCardCornerRadius: CGFloat = 20
     public static var exploreTitleFontSize: CGFloat = 14
     public static var exploreCategoryFontSize: CGFloat = 10
     
-    // MARK: 5. From Your Circle Cards (Friend Memories)
+    // Settings for friend memory cards
     public static var circleCardWidth: CGFloat = 180
     public static var circleCardHeight: CGFloat = 145
     public static var circleCardCornerRadius: CGFloat = 20
     
-    // MARK: 6. Section Headers & Titles
+    // Font sizes for section headers and links
     public static var sectionTitleFontSize: CGFloat = 20
     public static var sectionLinkFontSize: CGFloat = 13
     
-    // MARK: 7. Screen Distances, Spacings & Paddings
+    // Paddings and spacings for the main screen
     public static var headerTopPadding: CGFloat = 8                 // Distance from top of screen to "Outings"
     public static var headerTitleSubtitleSpacing: CGFloat = 3       // Spacing between "Outings" and "WANDER TOGETHER"
     public static var headerToHeroSpacing: CGFloat = 22             // Distance from top header to "Your outings" section
@@ -58,7 +58,7 @@ public enum OutingsHomeConfig {
     public static var screenHorizontalPadding: CGFloat = 16         // Screen left & right margins
     public static var screenBottomPadding: CGFloat = 40             // Distance from bottom-most card to bottom of screen
     
-    // MARK: 8. Inside-Card Spacings & Insets
+    // Spacing and padding within cards
     public static var heroCardInnerPadding: CGFloat = 18            // Padding inside the Hero Card
     public static var heroTitleToAvatarsSpacing: CGFloat = 10       // Spacing between Hero Title and Avatars
     public static var heroAvatarsToDetailsSpacing: CGFloat = 10     // Spacing between Avatars and Date/Venue
@@ -67,7 +67,7 @@ public enum OutingsHomeConfig {
     public static var exploreCardInnerPadding: CGFloat = 14         // Padding inside Explore cards
     public static var circleCardInnerPadding: CGFloat = 12          // Padding inside Circle cards
     
-    // MARK: 9. Colors & Gradients
+    // Color and gradient settings for UI
     public static var brandCoral: Color = Color(red: 255 / 255, green: 100 / 255, blue: 51 / 255) // #FF6433
     public static var coralGradientStart: Color = Color(red: 255 / 255, green: 108 / 255, blue: 80 / 255)
     public static var coralGradientEnd: Color = Color(red: 255 / 255, green: 72 / 255, blue: 60 / 255)
@@ -76,7 +76,7 @@ public enum OutingsHomeConfig {
     public static var activePillBackground: Color = Color(red: 228 / 255, green: 232 / 255, blue: 238 / 255)
 }
 
-// MARK: - Outings List Screen
+// Main outings list screen
 struct OutingsListView: View {
     var onOpenMap: (() -> Void)? = nil
     var onOpenMapToSpot: ((ExploreSpotDTO) -> Void)? = nil
@@ -103,7 +103,7 @@ struct OutingsListView: View {
         net.outings.filter { $0.isConfirmed(forUser: currentUserId, userName: currentUserName) }
     }
     
-    // MARK: - Filtered Lists (Active & Upcoming only; Completed outings move to Memories)
+    // Filtered lists for only active and upcoming outings
     private var activeOutings: [OutingDTO] {
         confirmedOutings.filter { ($0.isCurrentlyActive || $0.isToday) && !$0.isCompleted }
     }
@@ -157,25 +157,25 @@ struct OutingsListView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: OutingsHomeConfig.sectionSpacing) {
                     
-                    // MARK: Top Header ("Outings", "WANDER TOGETHER", "+")
+                    // Outings main header view
                     headerView
                         .padding(.horizontal, OutingsHomeConfig.screenHorizontalPadding)
                         .padding(.top, OutingsHomeConfig.headerTopPadding)
                     
-                    // MARK: Section 1: "Your outings" + Hero Card
+                    // Section for "Your outings" and the hero card
                     yourOutingsHeroSection
                         .padding(.horizontal, OutingsHomeConfig.screenHorizontalPadding)
                         .padding(.top, OutingsHomeConfig.headerToHeroSpacing - OutingsHomeConfig.sectionSpacing)
                     
-                    // MARK: Section 2: "Upcoming Outings" Horizontal Slider (only when user has extra outings beyond hero)
+                    // Section for upcoming outings slider if extra outings exist
                     if !upcomingOutingsSorted.isEmpty {
                         upcomingOutingsSection
                     }
                     
-                    // MARK: Section 3: "Explore" Nearby Recommendations (Dynamic from Server)
+                    // Section for exploring nearby recommendations
                     exploreSection
                     
-                    // MARK: Section 4: "From your circle" Past Friend Memories (Dynamic from Server)
+                    // Section for memories from your circle (friends)
                     if !net.memories.isEmpty {
                         fromYourCircleSection
                     }
@@ -255,7 +255,7 @@ struct OutingsListView: View {
         }
     }
     
-    // MARK: - 1. Top Header View
+    // View for the top header area
     private var headerView: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: OutingsHomeConfig.headerTitleSubtitleSpacing) {
@@ -330,7 +330,7 @@ struct OutingsListView: View {
         }
     }
     
-    // MARK: - 2. "Your outings" Section with Hero Card
+    // Section displaying your outings and hero card
     private var yourOutingsHeroSection: some View {
         VStack(alignment: .leading, spacing: OutingsHomeConfig.sectionHeaderToCardSpacing) {
             // Section Header
@@ -354,7 +354,7 @@ struct OutingsListView: View {
         }
     }
     
-    // MARK: - Empty State Hero Card
+    // Empty state card for when there are no outings
     private var emptyHeroCard: some View {
         Button {
             selectedSpotForOuting = nil
@@ -405,7 +405,7 @@ struct OutingsListView: View {
         .buttonStyle(.plain)
     }
     
-    // MARK: - 3. "Upcoming Outings" Horizontal Slider (shown only when outings exist beyond hero)
+    // Section showing upcoming outings in a horizontal slider
     private var upcomingOutingsSection: some View {
         VStack(alignment: .leading, spacing: OutingsHomeConfig.sectionHeaderToCardSpacing) {
             HStack {
@@ -446,7 +446,7 @@ struct OutingsListView: View {
         }
     }
     
-    // MARK: - 4. "Explore" Section (Dynamic Curated Spots from SQLite Database)
+    // Section for exploring curated spots from the database
     private var exploreSection: some View {
         VStack(alignment: .leading, spacing: OutingsHomeConfig.sectionHeaderToCardSpacing) {
             HStack {
@@ -486,7 +486,7 @@ struct OutingsListView: View {
         }
     }
     
-    // MARK: - 5. "From your circle" Section (Dynamic Friend Memories from Server)
+    // Section to display memories shared by friends
     private var fromYourCircleSection: some View {
         VStack(alignment: .leading, spacing: OutingsHomeConfig.sectionHeaderToCardSpacing) {
             HStack(alignment: .top) {
@@ -533,7 +533,7 @@ struct OutingsListView: View {
     }
 }
 
-// MARK: - Hero Card View Component (Matches Mockup Design)
+// Hero card view component matching the design
 struct HeroCardView: View {
     let outing: OutingDTO
     
@@ -694,7 +694,7 @@ struct HeroCardView: View {
     }
 }
 
-// MARK: - Upcoming Outing Card (Coral Slider)
+// Card view for upcoming outings in the slider
 struct UpcomingOutingCard: View {
     let outing: OutingDTO
     let pendingCount: Int
@@ -769,7 +769,7 @@ struct UpcomingOutingCard: View {
     }
 }
 
-// MARK: - Explore Spot Card (Dynamic Server Image with Cache)
+// View for displaying explore spots with cached images
 struct ExploreSpotCard: View {
     let spot: ExploreSpotDTO
     
@@ -848,7 +848,7 @@ struct ExploreSpotCard: View {
     }
 }
 
-// MARK: - Friend Memory Card (Dynamic Server Image with Cache)
+// Card view for friend memories with server images
 struct CircleMemoryCard: View {
     let memory: MemoryDTO
     
@@ -925,7 +925,7 @@ struct CircleMemoryCard: View {
     }
 }
 
-// MARK: - Avatar Bubble Helper
+// Helper view for user avatar bubbles
 struct UserAvatarBubble: View {
     let name: String
     let size: CGFloat
@@ -959,7 +959,7 @@ struct UserAvatarBubble: View {
     }
 }
 
-// MARK: - "View All" Outings Modal with Filter Tabs
+// Modal view for "View All" outings with filters
 struct AllOutingsModalView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var net = NetworkManager.shared
@@ -1068,7 +1068,7 @@ struct AllOutingsModalView: View {
     }
 }
 
-// MARK: - Explore All Places & Restaurants Sheet
+// Sheet for exploring all places and restaurants
 struct ExploreAllPlacesSheet: View {
     var onSelectSpotForMap: ((ExploreSpotDTO) -> Void)? = nil
     var onCreateOutingForSpot: ((ExploreSpotDTO) -> Void)? = nil
@@ -1231,7 +1231,7 @@ struct ExploreAllPlacesSheet: View {
     }
 }
 
-// MARK: - Explore Place Row Card
+// Row card for an explore place
 struct ExplorePlaceRowCard: View {
     let spot: ExploreSpotDTO
     var onViewOnMap: () -> Void
@@ -1364,7 +1364,7 @@ struct ExplorePlaceRowCard: View {
     }
 }
 
-// MARK: - Friend Circle Memory Detail Sheet (Places & Map View with Add to Outing)
+// Detail sheet for friend circle memories with map and add-to-outing
 struct FriendCircleMemoryDetailSheet: View {
     let memory: MemoryDTO
     var onOpenMapToPlace: ((SharedPlaceItemDTO) -> Void)? = nil
@@ -1392,18 +1392,18 @@ struct FriendCircleMemoryDetailSheet: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 20) {
                     
-                    // MARK: 1. Upper Section: The Photo & Friend Details
+                    // Hero photo section for the friend memory detail
                     heroPhotoSection
                     
-                    // MARK: 2. Outing Title & Friend Caption
+                    // Header section for the outing
                     outingHeaderSection
                         .padding(.horizontal)
                     
-                    // MARK: 3. The 2D Map Window (Reference Map Snippet)
+                    // 2D map window section for the outing places
                     mapSnippetSection
                         .padding(.horizontal)
                     
-                    // MARK: 4. Final Places Visited List
+                    // Section listing final places visited
                     placesVisitedSection
                         .padding(.horizontal)
                 }
@@ -1499,7 +1499,7 @@ struct FriendCircleMemoryDetailSheet: View {
         }
     }
     
-    // MARK: - 1. Hero Photo Section
+    // Hero photo section for the friend memory detail
     private var heroPhotoSection: some View {
         ZStack(alignment: .bottomLeading) {
             if let uiImg = memory.uiImage {
@@ -1583,7 +1583,7 @@ struct FriendCircleMemoryDetailSheet: View {
         .shadow(color: Color.black.opacity(0.12), radius: 10, y: 4)
     }
     
-    // MARK: - 2. Outing Header Section
+    // Header section for the outing
     private var outingHeaderSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(memoryPlaces?.title ?? "Outing Memory")
@@ -1607,7 +1607,7 @@ struct FriendCircleMemoryDetailSheet: View {
         }
     }
     
-    // MARK: - 3. The 2D Map Window (Stylized Reference Map Snippet)
+    // 2D map window section for the outing places
     private var mapSnippetSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -1687,7 +1687,7 @@ struct FriendCircleMemoryDetailSheet: View {
         }
     }
     
-    // MARK: - 4. Final Places Visited List
+    // Section listing final places visited
     private var placesVisitedSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -1785,7 +1785,7 @@ struct FriendCircleMemoryDetailSheet: View {
     }
 }
 
-// MARK: - Shared Place Card View
+// View for shared place card
 struct SharedPlaceCardView: View {
     let place: SharedPlaceItemDTO
     var onAddToOuting: () -> Void
@@ -1924,7 +1924,7 @@ struct SharedPlaceCardView: View {
     }
 }
 
-// MARK: - SharedPlaceItemDTO Explore Conversion Extension
+// Extension to convert SharedPlaceItemDTO to ExploreSpotDTO
 extension SharedPlaceItemDTO {
     var asExploreSpot: ExploreSpotDTO {
         ExploreSpotDTO(
@@ -1941,3 +1941,4 @@ extension SharedPlaceItemDTO {
         )
     }
 }
+

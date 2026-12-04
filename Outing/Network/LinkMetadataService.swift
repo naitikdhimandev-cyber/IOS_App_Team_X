@@ -2,7 +2,7 @@ import Foundation
 import LinkPresentation
 import UIKit
 
-// MARK: - Link Metadata & Smart Place Engine Service
+// Link Metadata & Smart Place Engine Service
 struct ParsedLinkMetadata: Codable, Identifiable {
     var id: String { originalUrl }
     let originalUrl: String
@@ -13,7 +13,7 @@ struct ParsedLinkMetadata: Codable, Identifiable {
     var smartPlace: SmartPlaceDetailDTO?
 }
 
-/// Utility to check if an extracted link title is gibberish/URL slug
+// Utility to check if an extracted link title is gibberish/URL slug
 public func isGibberishTitle(_ text: String) -> Bool {
     let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
     if clean.isEmpty { return true }
@@ -32,7 +32,7 @@ public func isGibberishTitle(_ text: String) -> Bool {
     return false
 }
 
-/// Utility to extract a clean URL even if the user pasted text containing an embedded link
+// Utility to extract a clean URL even if the user pasted text containing an embedded link
 public func extractCleanUrl(from text: String) -> String {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     if let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue),
@@ -55,7 +55,7 @@ final class LinkMetadataService {
     
     private init() {}
     
-    /// Extract rich metadata using Server Smart Engine with on-device LinkPresentation fallback
+    // Extract rich metadata using Server Smart Engine with on-device LinkPresentation fallback
     func fetchMetadata(for urlString: String) async -> ParsedLinkMetadata? {
         let cleaned = extractCleanUrl(from: urlString)
         guard let url = URL(string: cleaned), url.scheme != nil else { return nil }
