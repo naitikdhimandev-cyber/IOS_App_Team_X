@@ -73,8 +73,8 @@ final class AuthManager {
     
     private let authSession: URLSession = {
         let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 3.5
-        config.timeoutIntervalForResource = 4.5
+        config.timeoutIntervalForRequest = 15.0
+        config.timeoutIntervalForResource = 20.0
         config.waitsForConnectivity = false
         return URLSession(configuration: config)
     }()
@@ -84,6 +84,168 @@ final class AuthManager {
         if let data = UserDefaults.standard.data(forKey: userDefaultsKey),
            let user = try? JSONDecoder().decode(UserAccount.self, from: data) {
             self.currentUser = user
+        }
+    }
+    
+    // MARK: - Email OTP Verification Models & Flows
+    struct OTPChallengeResponse: Codable {
+        let status: String
+        let otp_token: String
+        let masked_email: String?
+        let expires_in: Int
+    }
+    
+    func checkSignupAvailability(username: String, phoneNumber: String) async throws {
+        let serverURL = NetworkManager.shared.baseURLString
+        guard let url = URL(string: "\(serverURL)/api/auth/register/check") else { throw URLError(.badURL) }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: Any] = [
+            "username": username.trimmingCharacters(in: .whitespaces).lowercased(),
+            "phone_number": phoneNumber.trimmingCharacters(in: .whitespaces)
+        ]
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await authSession.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        if http.statusCode != 200 {
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let msg = json?["detail"] as? String ?? "Username or phone number is unavailable."
+            throw NSError(domain: "Auth", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: msg])
+        }
+    }
+    
+    func sendSignupOTP(email: String, username: String, phoneNumber: String) async throws -> OTPChallengeResponse {
+        let serverURL = NetworkManager.shared.baseURLString
+        guard let url = URL(string: "\(serverURL)/api/auth/signup/send-otp") else { throw URLError(.badURL) }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: Any] = [
+            "email": email.trimmingCharacters(in: .whitespaces).lowercased(),
+            "username": username.trimmingCharacters(in: .whitespaces).lowercased(),
+            "phone_number": phoneNumber.trimmingCharacters(in: .whitespaces)
+        ]
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await authSession.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        if http.statusCode == 200 {
+            return try JSONDecoder().decode(OTPChallengeResponse.self, from: data)
+        } else {
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let msg = json?["detail"] as? String ?? "Could not send verification code."
+            throw NSError(domain: "Auth", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: msg])
+        }
+    }
+    
+    func completeVerifiedRegistration(
+        fullName: String,
+        phoneNumber: String,
+        username: String,
+        password: String,
+        email: String,
+        otpCode: String,
+        otpToken: String,
+        city: String = "Dehradun, India"
+    ) async throws {
+        let serverURL = NetworkManager.shared.baseURLString
+        guard let url = URL(string: "\(serverURL)/api/auth/register") else { throw URLError(.badURL) }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: Any] = [
+            "full_name": fullName.trimmingCharacters(in: .whitespaces),
+            "phone_number": phoneNumber.trimmingCharacters(in: .whitespaces),
+            "username": username.trimmingCharacters(in: .whitespaces).lowercased(),
+            "password": password,
+            "email": email.trimmingCharacters(in: .whitespaces).lowercased(),
+            "city": city,
+            "otp_code": otpCode.trimmingCharacters(in: .whitespaces),
+            "otp_token": otpToken
+        ]
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await authSession.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        if http.statusCode == 200,
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let userDict = json["user"] as? [String: Any] {
+            let user = UserAccount(
+                id: userDict["id"] as? String ?? UUID().uuidString,
+                username: userDict["username"] as? String ?? username,
+                email: userDict["email"] as? String ?? email,
+                fullName: userDict["full_name"] as? String ?? fullName,
+                city: userDict["city"] as? String ?? city,
+                phoneNumber: userDict["phone_number"] as? String ?? phoneNumber,
+                avatarColor: userDict["avatar_color"] as? String ?? "FA724C"
+            )
+            await MainActor.run {
+                UserDefaults.standard.set(false, forKey: "hasSeenInviteFriendsScreen")
+                self.saveSession(user: user)
+            }
+        } else {
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let msg = json?["detail"] as? String ?? "Verification failed. Account was not created."
+            throw NSError(domain: "Auth", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: msg])
+        }
+    }
+    
+    func initiateLoginWithOTP(usernameOrEmail: String, password: String) async throws -> OTPChallengeResponse {
+        let serverURL = NetworkManager.shared.baseURLString
+        guard let url = URL(string: "\(serverURL)/api/auth/login/send-otp") else { throw URLError(.badURL) }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: Any] = [
+            "username_or_email": usernameOrEmail.trimmingCharacters(in: .whitespaces).lowercased(),
+            "password": password
+        ]
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await authSession.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        if http.statusCode == 200 {
+            return try JSONDecoder().decode(OTPChallengeResponse.self, from: data)
+        } else {
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let msg = json?["detail"] as? String ?? "Invalid credentials."
+            throw NSError(domain: "Auth", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: msg])
+        }
+    }
+    
+    func verifyLoginOTP(otpCode: String, otpToken: String) async throws {
+        let serverURL = NetworkManager.shared.baseURLString
+        guard let url = URL(string: "\(serverURL)/api/auth/login/verify-otp") else { throw URLError(.badURL) }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: Any] = [
+            "otp_code": otpCode.trimmingCharacters(in: .whitespaces),
+            "otp_token": otpToken
+        ]
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await authSession.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        if http.statusCode == 200,
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let userDict = json["user"] as? [String: Any] {
+            let user = UserAccount(
+                id: userDict["id"] as? String ?? UUID().uuidString,
+                username: userDict["username"] as? String ?? "",
+                email: userDict["email"] as? String ?? "",
+                fullName: userDict["full_name"] as? String ?? "",
+                city: userDict["city"] as? String ?? "Dehradun, India",
+                phoneNumber: userDict["phone_number"] as? String,
+                avatarColor: userDict["avatar_color"] as? String ?? "FA724C",
+                bio: userDict["bio"] as? String ?? "Ready to wander!",
+                profileImageBase64: userDict["profile_image_base64"] as? String
+            )
+            await MainActor.run {
+                UserDefaults.standard.set(true, forKey: "hasSeenInviteFriendsScreen")
+                self.saveSession(user: user)
+            }
+        } else {
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let msg = json?["detail"] as? String ?? "Incorrect verification code."
+            throw NSError(domain: "Auth", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: msg])
         }
     }
     
