@@ -1305,24 +1305,27 @@ struct OutingGalleryDetailView: View {
             }
         } label: {
             ZStack(alignment: .bottomLeading) {
-                // Photo Image
-                Group {
-                    if let img = memory.uiImage {
-                        Image(uiImage: img)
-                            .resizable()
-                            .scaledToFill()
-                    } else if let urlStr = memory.image_url, !urlStr.isEmpty {
-                        CachedRemoteImage(urlString: urlStr) {
-                            Color.black.opacity(0.2)
+                // Photo Image (overlay on Color.clear prevents wide landscape images from expanding parent VStack beyond screen width)
+                Color.clear
+                    .frame(height: height)
+                    .frame(maxWidth: .infinity)
+                    .overlay(
+                        Group {
+                            if let img = memory.uiImage {
+                                Image(uiImage: img)
+                                    .resizable()
+                                    .scaledToFill()
+                            } else if let urlStr = memory.image_url, !urlStr.isEmpty {
+                                CachedRemoteImage(urlString: urlStr) {
+                                    Color.black.opacity(0.2)
+                                }
+                                .scaledToFill()
+                            } else {
+                                Color.gray.opacity(0.3)
+                            }
                         }
-                        .scaledToFill()
-                    } else {
-                        Color.gray.opacity(0.3)
-                    }
-                }
-                .frame(height: height)
-                .frame(maxWidth: .infinity)
-                .clipped()
+                    )
+                    .clipped()
                 
                 // Bottom subtle dark vignette for uploader label visibility
                 LinearGradient(
