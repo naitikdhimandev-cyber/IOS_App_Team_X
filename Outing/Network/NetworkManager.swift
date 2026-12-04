@@ -2182,10 +2182,35 @@ final class NetworkManager {
     }
     
     private var isConnectingWebSocket = false
+    private var lastKnownSyncVersion: Int? = nil
     
-    // MARK: - Real-Time WebSocket Connection (with Serverless Polling Fallback)
+    // MARK: - Real-Time WebSocket Connection (with Delta Sync Version Polling)
     private var isServerlessHost: Bool {
         baseURLString.lowercased().contains("vercel.app")
+    }
+    
+    private func syncIfNeeded() async {
+        guard let url = URL(string: "\(baseURLString)/api/sync/version") else { return }
+        do {
+            let (data, response) = try await urlSession.data(from: url)
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let serverVersion = json["version"] as? Int else {
+                return
+            }
+            
+            // Same version on phone & server (e.g. 0 == 0) -> skip downloading!
+            if let localVersion = lastKnownSyncVersion, localVersion == serverVersion {
+                return
+            }
+            
+            lastKnownSyncVersion = serverVersion
+            await fetchOutings()
+            await fetchCrews()
+            await fetchPendingFriendRequests()
+        } catch {
+            // Silently ignore transient network hiccups during background check
+        }
     }
     
     private func startFallbackPolling() {
@@ -2194,9 +2219,7 @@ final class NetworkManager {
             self?.fallbackPollTimer = Timer.scheduledTimer(withTimeInterval: 10.0, repeats: true) { [weak self] _ in
                 guard let self = self, AuthManager.shared.isAuthenticated else { return }
                 Task.detached(priority: .utility) { [weak self] in
-                    await self?.fetchOutings()
-                    await self?.fetchCrews()
-                    await self?.fetchPendingFriendRequests()
+                    await self?.syncIfNeeded()
                 }
             }
         }
