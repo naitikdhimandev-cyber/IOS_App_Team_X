@@ -183,9 +183,7 @@ struct OutingsListView: View {
                 .padding(.bottom, OutingsHomeConfig.screenBottomPadding)
             }
             .refreshable {
-                await NetworkManager.shared.fetchOutings()
-                await NetworkManager.shared.fetchMemories()
-                await NetworkManager.shared.fetchExploreSpots()
+                await NetworkManager.shared.syncIfNeeded(includeFullSync: true)
             }
             .background(OutingTheme.background.ignoresSafeArea())
             .navigationBarHidden(true)

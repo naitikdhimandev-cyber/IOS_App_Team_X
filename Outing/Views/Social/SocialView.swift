@@ -159,10 +159,7 @@ struct SocialView: View {
                 )
             }
             .refreshable {
-                await net.fetchStories()
-                await net.fetchCrews()
-                await net.fetchFriends()
-                await net.fetchPendingFriendRequests()
+                await net.syncIfNeeded(includeFullSync: true)
             }
             .task {
                 await net.fetchStories()

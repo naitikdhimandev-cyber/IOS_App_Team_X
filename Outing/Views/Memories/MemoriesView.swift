@@ -159,8 +159,7 @@ struct MemoriesView: View {
             .background(OutingTheme.background.ignoresSafeArea())
             .navigationBarHidden(true)
             .refreshable {
-                await NetworkManager.shared.fetchMemories()
-                await NetworkManager.shared.fetchOutings()
+                await NetworkManager.shared.syncIfNeeded(includeFullSync: true)
             }
             .fullScreenCover(item: $selectedHighlight) { highlight in
                 HighlightViewerModalView(highlight: highlight) {
