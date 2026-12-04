@@ -286,7 +286,8 @@ struct CreateStorySheet: View {
         Task {
             var base64: String? = nil
             if let img = selectedUIImage {
-                if let jpeg = img.jpegData(compressionQuality: 0.6) {
+                let resized = Self.downscaleImage(img, maxDimension: 1080)
+                if let jpeg = resized.jpegData(compressionQuality: 0.55) {
                     base64 = jpeg.base64EncodedString()
                 }
             }
@@ -303,6 +304,18 @@ struct CreateStorySheet: View {
                 successHaptic.notificationOccurred(.success)
                 dismiss()
             }
+        }
+    }
+    
+    private static func downscaleImage(_ image: UIImage, maxDimension: CGFloat) -> UIImage {
+        let size = image.size
+        let maxSide = max(size.width, size.height)
+        guard maxSide > maxDimension else { return image }
+        let scale = maxDimension / maxSide
+        let newSize = CGSize(width: size.width * scale, height: size.height * scale)
+        let renderer = UIGraphicsImageRenderer(size: newSize)
+        return renderer.image { _ in
+            image.draw(in: CGRect(origin: .zero, size: newSize))
         }
     }
 }
