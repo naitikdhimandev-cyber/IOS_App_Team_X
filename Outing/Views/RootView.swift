@@ -3,7 +3,6 @@ import SwiftUI
 struct RootView: View {
     @State private var auth = AuthManager.shared
     @AppStorage("hasSeenInviteFriendsScreen") private var hasSeenInviteFriendsScreen = true
-    @AppStorage("hasPassedServerGateway") private var hasPassedServerGateway = false
     
     // Shared Place handling (from Share Sheet, Shortcuts, or Deep Links)
     @State private var incomingSharedUrl: String? = nil
@@ -15,14 +14,7 @@ struct RootView: View {
     
     var body: some View {
         Group {
-            if !hasPassedServerGateway {
-                ServerGatewayView {
-                    withAnimation(.easeInOut(duration: 0.35)) {
-                        hasPassedServerGateway = true
-                    }
-                }
-                .transition(.opacity)
-            } else if auth.isAuthenticated {
+            if auth.isAuthenticated {
                 if !hasSeenInviteFriendsScreen {
                     InviteFriendsWelcomeView(
                         onAddFriends: {
@@ -99,7 +91,6 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
-        .animation(.easeInOut(duration: 0.3), value: hasPassedServerGateway)
         .animation(.easeInOut(duration: 0.3), value: auth.isAuthenticated)
         .animation(.easeInOut(duration: 0.3), value: hasSeenInviteFriendsScreen)
         .onOpenURL { url in

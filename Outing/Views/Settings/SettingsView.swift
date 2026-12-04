@@ -29,7 +29,6 @@ struct SettingsView: View {
     
     // Modal Sheets & Alerts
     @State private var showingEditProfile = false
-    @State private var showingServerGatewaySheet = false
     @State private var showingMyQRCodeSheet = false
     @State private var showingClearCacheConfirmation = false
     @State private var showingCacheClearedToast = false
@@ -69,7 +68,6 @@ struct SettingsView: View {
                 notificationsSection
                 appearanceSection
                 storageSection
-                serverSection
                 aboutSection
                 accountActionsSection
             }
@@ -83,11 +81,6 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $showingMyQRCodeSheet) {
                 MyQRCodeSheetView(user: user)
-            }
-            .sheet(isPresented: $showingServerGatewaySheet) {
-                ServerGatewayView {
-                    showingServerGatewaySheet = false
-                }
             }
             .sheet(isPresented: $showingFeedbackSheet) {
                 feedbackSheetView
@@ -430,48 +423,7 @@ struct SettingsView: View {
         }
     }
     
-    // MARK: - Section 8: Server Connection
-    @ViewBuilder
-    private var serverSection: some View {
-        Section(header: Text("BACKEND SERVER & REAL-TIME").font(.caption.bold())) {
-            HStack(spacing: 12) {
-                Image(systemName: "network")
-                    .foregroundColor(OutingTheme.brandOrange)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text("FastAPI Host")
-                            .font(.subheadline.bold())
-                        Circle()
-                            .fill(net.isConnectedToServer ? Color.green : Color.orange)
-                            .frame(width: 6, height: 6)
-                        Text(net.isConnectedToServer ? "Live Sync" : "Local Mode")
-                            .font(.caption2.bold())
-                            .foregroundColor(net.isConnectedToServer ? .green : .orange)
-                    }
-                    Text(net.baseURLString)
-                        .font(.caption2.monospaced())
-                        .foregroundColor(OutingTheme.secondaryText)
-                        .lineLimit(1)
-                }
-                
-                Spacer()
-                
-                Button {
-                    showingServerGatewaySheet = true
-                } label: {
-                    Text("Change")
-                        .font(.caption.bold())
-                        .foregroundColor(OutingTheme.brandOrange)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(OutingTheme.brandOrange.opacity(0.12))
-                        .clipShape(Capsule())
-                }
-            }
-        }
-    }
-    
-    // MARK: - Section 9: About & Support
+    // MARK: - Section 8: About & Support
     @ViewBuilder
     private var aboutSection: some View {
         Section(header: Text("ABOUT & SUPPORT").font(.caption.bold())) {
