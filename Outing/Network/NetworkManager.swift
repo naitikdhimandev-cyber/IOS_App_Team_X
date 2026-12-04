@@ -302,8 +302,8 @@ struct FriendLocationDTO: Codable, Identifiable {
     }
 }
 
-// MARK: - Bump Proximity Event DTO
-struct BumpEventDTO: Codable, Identifiable {
+// MARK: - Proximity Proximity Event DTO
+struct ProximityEventDTO: Codable, Identifiable {
     let id: String
     let sender_id: String
     let sender_name: String
@@ -805,7 +805,7 @@ final class NetworkManager {
     var stories: [StoryDTO] = []
     var exploreSpots: [ExploreSpotDTO] = []
     var pendingFriendRequests: [FriendRequestDTO] = []
-    var incomingBump: BumpEventDTO? = nil
+    var incomingProximity: ProximityEventDTO? = nil
     var incomingLiveAlert: LiveHangoutAlertDTO? = nil
     var activeOutingETAs: [String: [String: LiveHangoutAlertDTO]] = [:]
     var isConnectedToServer: Bool = false
@@ -1972,9 +1972,9 @@ final class NetworkManager {
         }
     }
     
-    // MARK: - Bump / Proximity Shake API (Real-Time Nudge & Vibrate)
-    func sendBump(targetUserId: String, actionType: String, outingId: String? = nil, outingTitle: String? = nil) async -> Bool {
-        guard let url = URL(string: "\(baseURLString)/api/bump/send") else { return false }
+    // MARK: - Proximity / Proximity Shake API (Real-Time Nudge & Vibrate)
+    func sendProximity(targetUserId: String, actionType: String, outingId: String? = nil, outingTitle: String? = nil) async -> Bool {
+        guard let url = URL(string: "\(baseURLString)/api/proximity/send") else { return false }
         guard let currentUser = AuthManager.shared.currentUser else { return false }
         
         var request = URLRequest(url: url)
@@ -1998,13 +1998,13 @@ final class NetworkManager {
                 return true
             }
         } catch {
-            print("Send bump error: \(error)")
+            print("Send proximity error: \(error)")
         }
         return false
     }
     
-    func respondBump(senderId: String, action: String, actionType: String, outingId: String? = nil) async -> Bool {
-        guard let url = URL(string: "\(baseURLString)/api/bump/respond") else { return false }
+    func respondProximity(senderId: String, action: String, actionType: String, outingId: String? = nil) async -> Bool {
+        guard let url = URL(string: "\(baseURLString)/api/proximity/respond") else { return false }
         guard let currentUser = AuthManager.shared.currentUser else { return false }
         
         var request = URLRequest(url: url)
@@ -2030,7 +2030,7 @@ final class NetworkManager {
                 return true
             }
         } catch {
-            print("Respond bump error: \(error)")
+            print("Respond proximity error: \(error)")
         }
         return false
     }
@@ -2438,19 +2438,19 @@ final class NetworkManager {
                     }
                 }
                 
-            case "device_bumped":
-                if let bumpData = json["data"] as? [String: Any],
-                   let rawData = try? JSONSerialization.data(withJSONObject: bumpData),
-                   let bump = try? JSONDecoder().decode(BumpEventDTO.self, from: rawData) {
+            case "device_proximity":
+                if let proximityData = json["data"] as? [String: Any],
+                   let rawData = try? JSONSerialization.data(withJSONObject: proximityData),
+                   let proximity = try? JSONDecoder().decode(ProximityEventDTO.self, from: rawData) {
                     let currentUserId = AuthManager.shared.currentUser?.id
-                    if bump.target_user_id == currentUserId {
-                        self.incomingBump = bump
+                    if proximity.target_user_id == currentUserId {
+                        self.incomingProximity = proximity
                         HapticFeedbackEngine.incomingWavePattern()
                         await self.fetchPendingFriendRequests()
                     }
                 }
                 
-            case "bump_responded":
+            case "proximity_responded":
                 if let respData = json["data"] as? [String: Any],
                    let senderId = respData["sender_id"] as? String,
                    let action = respData["action"] as? String {

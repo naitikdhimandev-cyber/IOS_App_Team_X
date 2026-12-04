@@ -5,7 +5,7 @@ struct MainTabView: View {
     @State private var isMapPresented: Bool = false
     @State private var focusedMapSpot: ExploreSpotDTO? = nil
     @State private var mapDragOffset: CGFloat = -UIScreen.main.bounds.width
-    @State private var isBumpSheetPresented: Bool = false
+    @State private var isProximitySheetPresented: Bool = false
     
     private var net = NetworkManager.shared
     
@@ -99,12 +99,12 @@ struct MainTabView: View {
                     )
                 }
                 
-                // MARK: - Incoming Real-Time Bump Notification Banner
-                if let bump = net.incomingBump {
+                // MARK: - Incoming Real-Time Proximity Notification Banner
+                if let proximity = net.incomingProximity {
                     VStack {
-                        IncomingBumpBannerView(bump: bump) {
+                        IncomingProximityBannerView(proximity: proximity) {
                             withAnimation(.spring(response: 0.3)) {
-                                net.incomingBump = nil
+                                net.incomingProximity = nil
                             }
                         }
                         .padding(.top, 50)
@@ -130,13 +130,13 @@ struct MainTabView: View {
                 }
             }
         }
-        // MARK: - Native Shake to Bump Proximity Detection
+        // MARK: - Native Shake to Proximity Proximity Detection
         .onDeviceShake {
             HapticFeedbackEngine.shakeDetected()
-            isBumpSheetPresented = true
+            isProximitySheetPresented = true
         }
-        .sheet(isPresented: $isBumpSheetPresented) {
-            BumpActionSheet()
+        .sheet(isPresented: $isProximitySheetPresented) {
+            ProximityActionSheet()
         }
     }
 }

@@ -541,7 +541,7 @@ struct AddFriendsDiscoverySheet: View {
         // Broadcast friend connections
         Task {
             for friendId in selectedFriendIds {
-                _ = await net.sendBump(targetUserId: friendId, actionType: "add_friend")
+                _ = await net.sendProximity(targetUserId: friendId, actionType: "add_friend")
             }
         }
         

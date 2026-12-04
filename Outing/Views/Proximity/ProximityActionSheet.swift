@@ -102,18 +102,18 @@ struct WaterRippleRingsView: View {
     }
 }
 
-struct BumpActionSheet: View {
+struct ProximityActionSheet: View {
     @Environment(\.dismiss) private var dismiss
     private var net = NetworkManager.shared
     
-    enum BumpMode {
+    enum ProximityMode {
         case selectMode
         case selectOuting
         case scanningRadar(actionType: String, outingId: String?, outingTitle: String?)
         case sentSuccess(name: String)
     }
     
-    @State private var mode: BumpMode = .selectMode
+    @State private var mode: ProximityMode = .selectMode
     @State private var isPulsing = false
     @State private var isSending = false
     
@@ -468,7 +468,7 @@ struct BumpActionSheet: View {
                                 let isAlreadyConnected: Bool = (actionType == "friend_request" && isFriend) || (actionType == "outing_invite" && isAlreadyInOuting)
                                 
                                 Button {
-                                    triggerBump(targetUser: user, actionType: actionType, outingId: outingId, outingTitle: outingTitle)
+                                    triggerProximity(targetUser: user, actionType: actionType, outingId: outingId, outingTitle: outingTitle)
                                 } label: {
                                     HStack(spacing: 14) {
                                         Circle()
@@ -637,13 +637,13 @@ struct BumpActionSheet: View {
         }
     }
     
-    private func triggerBump(targetUser: UserDTO, actionType: String, outingId: String?, outingTitle: String?) {
+    private func triggerProximity(targetUser: UserDTO, actionType: String, outingId: String?, outingTitle: String?) {
         HapticFeedbackEngine.stopHeartbeatScanner()
         isSending = true
         HapticFeedbackEngine.impact(.medium)
         
         Task {
-            let success = await net.sendBump(
+            let success = await net.sendProximity(
                 targetUserId: targetUser.id,
                 actionType: actionType,
                 outingId: outingId,

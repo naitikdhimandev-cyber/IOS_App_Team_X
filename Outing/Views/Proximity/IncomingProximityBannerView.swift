@@ -1,7 +1,7 @@
 import SwiftUI
 
-struct IncomingBumpBannerView: View {
-    let bump: BumpEventDTO
+struct IncomingProximityBannerView: View {
+    let proximity: ProximityEventDTO
     let onDismiss: () -> Void
     
     private var net = NetworkManager.shared
@@ -29,23 +29,23 @@ struct IncomingBumpBannerView: View {
                         )
                         .frame(width: 44, height: 44)
                     
-                    Image(systemName: bump.action_type == "friend_request" ? "person.badge.plus.fill" : "sparkles")
+                    Image(systemName: proximity.action_type == "friend_request" ? "person.badge.plus.fill" : "sparkles")
                         .font(.system(size: 19, weight: .bold))
                         .foregroundStyle(.white)
                 }
                 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(bump.action_type == "friend_request" ? "Friend Request Nearby" : "Outing Invitation Nearby")
+                    Text(proximity.action_type == "friend_request" ? "Friend Request Nearby" : "Outing Invitation Nearby")
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(Color(hex: "FF6B4A"))
                     
-                    if bump.action_type == "friend_request" {
-                        Text("**\(bump.sender_name)** is nearby and sent a Wave to connect!")
+                    if proximity.action_type == "friend_request" {
+                        Text("**\(proximity.sender_name)** is nearby and sent a Wave to connect!")
                             .font(.system(size: 13))
                             .foregroundStyle(Color(hex: "1F2937"))
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
-                        Text("**\(bump.sender_name)** invited you to **\(bump.outing_title ?? "an Outing")**!")
+                        Text("**\(proximity.sender_name)** invited you to **\(proximity.outing_title ?? "an Outing")**!")
                             .font(.system(size: 13))
                             .foregroundStyle(Color(hex: "1F2937"))
                             .fixedSize(horizontal: false, vertical: true)
@@ -157,7 +157,7 @@ struct IncomingBumpBannerView: View {
         autoDismissTask?.cancel()
         withAnimation(.easeOut(duration: 0.25)) {
             dragOffsetY = -150
-            net.incomingBump = nil
+            net.incomingProximity = nil
             onDismiss()
         }
     }
@@ -166,17 +166,17 @@ struct IncomingBumpBannerView: View {
         autoDismissTask?.cancel()
         isResponding = true
         Task {
-            _ = await net.respondBump(
-                senderId: bump.sender_id,
+            _ = await net.respondProximity(
+                senderId: proximity.sender_id,
                 action: action,
-                actionType: bump.action_type,
-                outingId: bump.outing_id
+                actionType: proximity.action_type,
+                outingId: proximity.outing_id
             )
             await MainActor.run {
                 if action == "accept" {
                     HapticFeedbackEngine.success()
                 }
-                net.incomingBump = nil
+                net.incomingProximity = nil
                 onDismiss()
             }
         }
