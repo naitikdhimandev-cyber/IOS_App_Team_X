@@ -1294,14 +1294,12 @@ final class NetworkManager {
         let currentUser = AuthManager.shared.currentUser
         let uid = currentUser?.id ?? "local-user"
         let uname = currentUser?.fullName ?? "You"
-        let avatar = currentUser?.profileImageBase64
         
         var body: [String: Any] = [
             "user_id": uid,
             "user_name": uname,
             "caption": caption
         ]
-        if let avatar = avatar { body["user_avatar"] = avatar }
         if let imageUrl = imageUrl { body["image_url"] = imageUrl }
         if let imageBase64 = imageBase64 { body["image_base64"] = imageBase64 }
         
@@ -1312,7 +1310,9 @@ final class NetworkManager {
             if let http = response as? HTTPURLResponse, http.statusCode == 200 {
                 if let newStory = try? JSONDecoder().decode(StoryDTO.self, from: data) {
                     await MainActor.run {
-                        self.stories.insert(newStory, at: 0)
+                        if !self.stories.contains(where: { $0.id == newStory.id }) {
+                            self.stories.insert(newStory, at: 0)
+                        }
                         OutingDiskCache.shared.save(self.stories, forKey: "stories")
                     }
                 }
@@ -1321,23 +1321,7 @@ final class NetworkManager {
         } catch {
             print("Create story error: \(error)")
         }
-        
-        // Seamless offline fallback so local users can post stories even offline
-        let fallbackStory = StoryDTO(
-            id: UUID().uuidString,
-            user_id: uid,
-            user_name: uname,
-            user_avatar: avatar,
-            image_url: imageUrl,
-            image_base64: imageBase64,
-            caption: caption,
-            created_at: ISO8601DateFormatter().string(from: Date())
-        )
-        await MainActor.run {
-            self.stories.insert(fallbackStory, at: 0)
-            OutingDiskCache.shared.save(self.stories, forKey: "stories")
-        }
-        return true
+        return false
     }
     
     func deleteStory(storyId: String) async -> Bool {

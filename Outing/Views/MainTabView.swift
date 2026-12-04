@@ -48,7 +48,7 @@ struct MainTabView: View {
                     
                     MemoriesView()
                         .tabItem {
-                            Label("Moments", systemImage: "photo.on.rectangle.angled")
+                            Label("Memories", systemImage: "photo.on.rectangle.angled")
                         }
                         .tag(2)
                     
