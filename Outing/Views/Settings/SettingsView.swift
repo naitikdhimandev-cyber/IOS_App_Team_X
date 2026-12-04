@@ -15,7 +15,7 @@ struct SettingsView: View {
     
     // Notifications & Hangouts
     @AppStorage("notifyOutingInvites") private var notifyOutingInvites = true
-    @AppStorage("notifyNearbyBumps") private var notifyNearbyBumps = true
+    @AppStorage("notifyNearbyProximityAlerts") private var notifyNearbyProximityAlerts = true
     @AppStorage("notifyPhotoTags") private var notifyPhotoTags = true
     @AppStorage("syncToAppleCalendar") private var syncToAppleCalendar = true
     @AppStorage("autoJoinCrewOutings") private var autoJoinCrewOutings = false
@@ -315,16 +315,16 @@ struct SettingsView: View {
                 if newValue { requestNotificationPermission() }
             }
             
-            Toggle(isOn: $notifyNearbyBumps) {
+            Toggle(isOn: $notifyNearbyProximityAlerts) {
                 HStack(spacing: 12) {
                     Image(systemName: "bolt.horizontal.fill")
                         .foregroundColor(OutingTheme.brandOrange)
-                    Text("Phone Bump & Quick Add Alerts")
+                    Text("Phone Proximity & Quick Add Alerts")
                         .font(.subheadline.bold())
                 }
             }
             .tint(OutingTheme.brandOrange)
-            .onChange(of: notifyNearbyBumps) { _, newValue in
+            .onChange(of: notifyNearbyProximityAlerts) { _, newValue in
                 triggerImpact(.light)
                 if newValue { requestNotificationPermission() }
             }
@@ -376,7 +376,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Vibration & Haptics")
                             .font(.subheadline.bold())
-                        Text("Feel taps on voting, card locks, and bumps")
+                        Text("Feel taps on voting, card locks, and proximity alerts")
                             .font(.caption2)
                             .foregroundColor(OutingTheme.secondaryText)
                     }

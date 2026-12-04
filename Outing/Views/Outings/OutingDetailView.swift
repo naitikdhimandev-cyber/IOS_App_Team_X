@@ -2379,7 +2379,7 @@ struct InviteFriendsToOutingSheet: View {
                                         let haptic = UIImpactFeedbackGenerator(style: .medium)
                                         haptic.impactOccurred()
                                         Task {
-                                            _ = await net.sendBump(
+                                            _ = await net.sendProximity(
                                                 targetUserId: friend.id,
                                                 actionType: "outing_invite",
                                                 outingId: outing.id,
