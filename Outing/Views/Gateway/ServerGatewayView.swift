@@ -165,10 +165,10 @@ struct ServerGatewayView: View {
                                 )
                                 
                                 presetRow(
-                                    title: "Custom / Cloudflare Tunnel",
-                                    url: "https://your-tunnel.trycloudflare.com",
+                                    title: "Vercel Cloud (Live)",
+                                    url: "https://ios-app-backend-qjc7.vercel.app",
                                     icon: "cloud.fill",
-                                    description: "Cellular & remote real device sync"
+                                    description: "Live HTTPS backend (works on Wi-Fi & 4G/5G)"
                                 )
                             }
                             .padding(.horizontal, 20)

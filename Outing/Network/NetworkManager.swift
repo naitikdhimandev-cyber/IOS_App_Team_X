@@ -764,7 +764,7 @@ struct StoryDTO: Codable, Identifiable {
 #if targetEnvironment(simulator)
 private let defaultServerBaseURL = "http://127.0.0.1:8000"
 #else
-private let defaultServerBaseURL = "http://172.20.10.5:8000"
+private let defaultServerBaseURL = "https://ios-app-backend-qjc7.vercel.app"
 #endif
 
 // MARK: - Central Real-Time Store & Sync Engine
@@ -817,6 +817,7 @@ final class NetworkManager {
     
     private var webSocketTask: URLSessionWebSocketTask?
     private var pingTimer: Timer?
+    private var fallbackPollTimer: Timer?
     private let urlSession: URLSession = {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 15.0
@@ -2203,8 +2204,44 @@ final class NetworkManager {
     
     private var isConnectingWebSocket = false
     
-    // MARK: - Real-Time WebSocket Connection
+    // MARK: - Real-Time WebSocket Connection (with Serverless Polling Fallback)
+    private var isServerlessHost: Bool {
+        baseURLString.lowercased().contains("vercel.app")
+    }
+    
+    private func startFallbackPolling() {
+        stopFallbackPolling()
+        DispatchQueue.main.async { [weak self] in
+            self?.fallbackPollTimer = Timer.scheduledTimer(withTimeInterval: 10.0, repeats: true) { [weak self] _ in
+                guard let self = self, AuthManager.shared.isAuthenticated else { return }
+                Task.detached(priority: .utility) { [weak self] in
+                    await self?.fetchOutings()
+                    await self?.fetchCrews()
+                    await self?.fetchPendingFriendRequests()
+                }
+            }
+        }
+    }
+    
+    private func stopFallbackPolling() {
+        DispatchQueue.main.async { [weak self] in
+            self?.fallbackPollTimer?.invalidate()
+            self?.fallbackPollTimer = nil
+        }
+    }
+    
     func connectWebSocket() {
+        // Serverless hosts (e.g. Vercel) do not keep persistent WebSockets open; use 10s HTTP sync instead
+        if isServerlessHost {
+            stopPingTimer()
+            webSocketTask?.cancel(with: .goingAway, reason: nil)
+            webSocketTask = nil
+            isConnectedToServer = true
+            startFallbackPolling()
+            return
+        }
+        
+        stopFallbackPolling()
         guard let url = URL(string: baseURLString) else { return }
         
         // Prevent concurrent connection attempts or redundant reconnects
@@ -2296,8 +2333,9 @@ final class NetworkManager {
                 Task { @MainActor in
                     self.isConnectedToServer = false
                 }
-                print("ℹ️ WebSocket paused: \(error.localizedDescription). Reconnecting in 10s...")
-                DispatchQueue.main.asyncAfter(deadline: .now() + 10.0) { [weak self] in
+                self.startFallbackPolling()
+                print("ℹ️ WebSocket paused: \(error.localizedDescription). Using polling fallback & reconnecting in 15s...")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 15.0) { [weak self] in
                     self?.connectWebSocket()
                 }
             }
