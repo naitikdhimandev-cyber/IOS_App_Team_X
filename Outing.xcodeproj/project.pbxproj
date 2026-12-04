@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		C20101010101010101010001 /* Outing/Auth/EmailOTPVerificationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20101010101010101010001 /* Outing/Auth/EmailOTPVerificationSheet.swift */; };
 		233269A1ED934A198CDEFC42 /* Outing/Views/Outings/SwipeToLockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F464E59E4B486C876DF650 /* Outing/Views/Outings/SwipeToLockView.swift */; };
 		3CD47ADF0DE94C61996AE7EE /* Outing/Views/Social/SocialView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D332375D605A49C6958C4B5B /* Outing/Views/Social/SocialView.swift */; };
 		473F75D42BBB44779C4DE93C /* Outing/OutingApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED5FFD8A73DE483ABB721050 /* Outing/OutingApp.swift */; };
@@ -46,6 +47,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		A20101010101010101010001 /* Outing/Auth/EmailOTPVerificationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outing/Auth/EmailOTPVerificationSheet.swift; sourceTree = "<group>"; };
 		0896D0FB88AF47D094AF7F82 /* Outing/Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Outing/Assets.xcassets; sourceTree = "<group>"; };
 		0AF59CDB7E2145B6B44AAF38 /* Outing/Auth/SignUpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outing/Auth/SignUpView.swift; sourceTree = "<group>"; };
 		1186530B16E94D7CA1E3FB9D /* Outing/Theme/Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outing/Theme/Theme.swift; sourceTree = "<group>"; };
@@ -124,6 +126,7 @@
 				3DC05FA1BB9A43678F1FB9E5 /* Outing/Auth/AuthManager.swift */,
 				DF186BBC0945484C979F2D61 /* Outing/Auth/OnboardingView.swift */,
 				0AF59CDB7E2145B6B44AAF38 /* Outing/Auth/SignUpView.swift */,
+				A20101010101010101010001 /* Outing/Auth/EmailOTPVerificationSheet.swift */,
 				E9F8811DB76141B79E6B2849 /* Outing/Auth/SignInView.swift */,
 				B207DBE839244722B5B3561E /* Outing/Views/RootView.swift */,
 				E80AA063D7454E64B92351B4 /* Outing/Views/MainTabView.swift */,
@@ -229,6 +232,7 @@
 				F245721F14A544928355F6A4 /* Outing/Auth/AuthManager.swift in Sources */,
 				7AAE6E0745A141668D2D5221 /* Outing/Auth/OnboardingView.swift in Sources */,
 				87F8F4BDC143429C9987CA1E /* Outing/Auth/SignUpView.swift in Sources */,
+				C20101010101010101010001 /* Outing/Auth/EmailOTPVerificationSheet.swift in Sources */,
 				BDA45B31934B44C4B325BEBE /* Outing/Auth/SignInView.swift in Sources */,
 				8EF3F0EFEB4E4E918BC22F0E /* Outing/Views/RootView.swift in Sources */,
 				B3611091A3194C3580F243DA /* Outing/Views/MainTabView.swift in Sources */,

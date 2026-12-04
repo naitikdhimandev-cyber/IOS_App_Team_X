@@ -10,6 +10,7 @@ struct SignUpView: View {
     
     @State private var isSubmitting = false
     @State private var errorMessage: String? = nil
+    @State private var otpMode: EmailOTPMode? = nil
     
     var isFormValid: Bool {
         !fullName.trimmingCharacters(in: .whitespaces).isEmpty &&
@@ -121,6 +122,9 @@ struct SignUpView: View {
         }
         .background(OutingTheme.background.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $otpMode) { mode in
+            EmailOTPVerificationSheet(mode: mode)
+        }
     }
     
     private func performSignUp() {
@@ -129,14 +133,19 @@ struct SignUpView: View {
         
         Task {
             do {
-                try await AuthManager.shared.register(
-                    fullName: fullName,
-                    phoneNumber: phoneNumber,
+                try await AuthManager.shared.checkSignupAvailability(
                     username: username,
-                    password: password
+                    phoneNumber: phoneNumber
                 )
-                let generator = UINotificationFeedbackGenerator()
-                generator.notificationOccurred(.success)
+                await MainActor.run {
+                    isSubmitting = false
+                    otpMode = .signup(
+                        fullName: fullName,
+                        phoneNumber: phoneNumber,
+                        username: username,
+                        password: password
+                    )
+                }
             } catch {
                 await MainActor.run {
                     isSubmitting = false

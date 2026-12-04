@@ -3,14 +3,15 @@ import SwiftUI
 struct SignInView: View {
     @Environment(\.dismiss) private var dismiss
     
-    @State private var usernameOrPhone = ""
+    @State private var usernameOrEmail = ""
     @State private var password = ""
     
     @State private var isSubmitting = false
     @State private var errorMessage: String? = nil
+    @State private var otpMode: EmailOTPMode? = nil
     
     var isFormValid: Bool {
-        !usernameOrPhone.trimmingCharacters(in: .whitespaces).isEmpty &&
+        !usernameOrEmail.trimmingCharacters(in: .whitespaces).isEmpty &&
         !password.isEmpty
     }
     
@@ -48,10 +49,11 @@ struct SignInView: View {
                 // Inputs
                 VStack(spacing: 16) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("USERNAME OR PHONE NUMBER")
+                        Text("USERNAME OR EMAIL")
                             .font(.system(size: 11, weight: .bold))
                             .foregroundColor(OutingTheme.secondaryText)
-                        TextField("e.g. naitik or +91 98765 43210", text: $usernameOrPhone)
+                        TextField("Enter your username or email", text: $usernameOrEmail)
+                            .keyboardType(.emailAddress)
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
                             .padding(14)
@@ -91,6 +93,9 @@ struct SignInView: View {
         }
         .background(OutingTheme.background.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $otpMode) { mode in
+            EmailOTPVerificationSheet(mode: mode)
+        }
     }
     
     private func performSignIn() {
@@ -99,12 +104,18 @@ struct SignInView: View {
         
         Task {
             do {
-                try await AuthManager.shared.login(
-                    usernameOrEmail: usernameOrPhone,
+                let challenge = try await AuthManager.shared.initiateLoginWithOTP(
+                    usernameOrEmail: usernameOrEmail,
                     password: password
                 )
-                let generator = UINotificationFeedbackGenerator()
-                generator.notificationOccurred(.success)
+                await MainActor.run {
+                    isSubmitting = false
+                    otpMode = .login(
+                        usernameOrEmail: usernameOrEmail,
+                        password: password,
+                        initialChallenge: challenge
+                    )
+                }
             } catch {
                 await MainActor.run {
                     isSubmitting = false
