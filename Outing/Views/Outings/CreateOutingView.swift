@@ -1,7 +1,7 @@
 import SwiftUI
 import PhotosUI
 
-// MARK: - Curated Cover Photo Preset Model
+// Curated Cover Photo Preset Model
 struct OutingCoverPreset: Identifiable {
     let id = UUID()
     let title: String

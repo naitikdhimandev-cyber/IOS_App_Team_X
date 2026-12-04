@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-// MARK: - SwiftData Outing Model
+// SwiftData Outing Model
 @Model
 final class Outing {
     var id: UUID = UUID()
@@ -54,7 +54,7 @@ final class Outing {
     }
 }
 
-// MARK: - RSVP Model
+// RSVP Model
 enum RSVPStatus: String, Codable, CaseIterable {
     case going = "Going"
     case maybe = "Maybe"
@@ -92,7 +92,7 @@ final class RSVP {
     }
 }
 
-// MARK: - Dynamic Cards Model (Figma Page 22)
+// Dynamic Cards Model (Figma Page 22)
 @Model
 final class VenueCandidate {
     var id: UUID = UUID()
@@ -119,7 +119,7 @@ final class VenueCandidate {
     }
 }
 
-// MARK: - In-Outing Chat Message Model (Figma Page 21)
+// In-Outing Chat Message Model (Figma Page 21)
 @Model
 final class ChatMessage {
     var id: UUID = UUID()
@@ -138,7 +138,7 @@ final class ChatMessage {
     }
 }
 
-// MARK: - Memory / Photo Model
+// Memory / Photo Model
 @Model
 final class OutingMemory {
     var id: UUID = UUID()
@@ -157,7 +157,7 @@ final class OutingMemory {
     }
 }
 
-// MARK: - Crew Model (Saved Friend Circles)
+// Crew Model (Saved Friend Circles)
 @Model
 final class Crew {
     var id: UUID = UUID()

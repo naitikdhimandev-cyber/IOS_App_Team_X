@@ -90,7 +90,7 @@ struct OutingDetailView: View {
         outing?.rsvps.first(where: { $0.user_name.lowercased() == currentUserName.lowercased() })
     }
     
-    // MARK: - Reliable Locked and Unlocked Cards Determination
+    // Reliable Locked and Unlocked Cards Determination
     func effectiveLockedCards(outing: OutingDTO) -> [CardDTO] {
         var result: [CardDTO] = []
         
@@ -473,7 +473,7 @@ struct OutingDetailView: View {
         UserDefaults.standard.set(count, forKey: "last_read_msg_count_\(outingId)")
     }
     
-    // MARK: - 1. OVERVIEW VIEW
+    // OVERVIEW VIEW
     private func overviewView(outing: OutingDTO) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -719,7 +719,7 @@ struct OutingDetailView: View {
         }
     }
     
-    // MARK: - 1B. The Decision Section View
+    // 1B. The Decision Section View
     @ViewBuilder
     private func theDecisionSection(outing: OutingDTO, lockedCards: [CardDTO]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -930,7 +930,7 @@ struct OutingDetailView: View {
         }
     }
     
-    // MARK: - 2. IN-OUTING CHAT VIEW (Professional, Left/Right Bubbles, Offline-Safe)
+    // 2. IN-OUTING CHAT VIEW (Professional, Left/Right Bubbles, Offline-Safe)
     private func chatView(outing: OutingDTO) -> some View {
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
@@ -1111,7 +1111,7 @@ struct OutingDetailView: View {
         }
     }
     
-    // MARK: - 3. DYNAMIC CARDS VIEW (Grouped by Category + Lock on Consensus)
+    // DYNAMIC CARDS VIEW (Grouped by Category + Lock on Consensus)
     private func dynamicCardsView(outing: OutingDTO) -> some View {
         let unlockedCards = effectiveUnlockedCards(outing: outing).sorted { $0.votes > $1.votes }
         let topPickCandidate = unlockedCards.first
@@ -1244,7 +1244,7 @@ struct OutingDetailView: View {
         }
     }
     
-    // MARK: - Render Individual Venue Card
+    // Render Individual Venue Card
     @ViewBuilder
     private func renderVenueCard(card: CardDTO, isTopPick: Bool, outing: OutingDTO) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -1501,7 +1501,7 @@ struct OutingDetailView: View {
         .shadow(color: Color.black.opacity(0.04), radius: 6, y: 3)
     }
     
-    // MARK: - Edit Decision Card Sheet
+    // Edit Decision Card Sheet
     @ViewBuilder
     private func editDecisionCardSheet(card: CardDTO) -> some View {
         NavigationStack {
@@ -1862,7 +1862,7 @@ struct OutingDetailView: View {
         }
     }
     
-    // MARK: - Actions
+    // Actions
     private func sendChatMessage() {
         let text = chatInputText.trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty else { return }
@@ -1992,7 +1992,7 @@ struct OutingDetailView: View {
     }
 }
 
-// MARK: - Outing Card Category Group Enum
+// Outing Card Category Group Enum
 enum OutingCardCategoryGroup: String, CaseIterable, Identifiable {
     case all = "All"
     case food = "Food & Cafes"
@@ -2013,7 +2013,7 @@ enum OutingCardCategoryGroup: String, CaseIterable, Identifiable {
     }
 }
 
-// MARK: - Rounded Corner Custom Shape for Chat Bubbles
+// Rounded Corner Custom Shape for Chat Bubbles
 struct RoundedCornerShape: Shape {
     var radius: CGFloat = .infinity
     var corners: UIRectCorner = .allCorners
@@ -2248,7 +2248,7 @@ struct OutingReferenceMapSnippetView: View {
     }
 }
 
-// MARK: - Direct In-App Outing Invite Sheet
+// Direct In-App Outing Invite Sheet
 struct InviteFriendsToOutingSheet: View {
     let outing: OutingDTO
     @Environment(\.dismiss) private var dismiss
@@ -2379,7 +2379,7 @@ struct InviteFriendsToOutingSheet: View {
                                         let haptic = UIImpactFeedbackGenerator(style: .medium)
                                         haptic.impactOccurred()
                                         Task {
-                                            _ = await net.sendBump(
+                                            _ = await net.sendProximity(
                                                 targetUserId: friend.id,
                                                 actionType: "outing_invite",
                                                 outingId: outing.id,
@@ -2418,7 +2418,7 @@ struct InviteFriendsToOutingSheet: View {
     }
 }
 
-// MARK: - Add Shared Place from Any App (Zomato / Google Maps / Instagram) Modal
+// Add Shared Place from Any App (Zomato / Google Maps / Instagram) Modal
 struct SharePlaceModalView: View {
     let sharedUrl: String
     var onFinished: () -> Void

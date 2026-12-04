@@ -98,7 +98,7 @@ struct EditProfileView: View {
                     .listRowBackground(Color.clear)
                 }
                 
-                // MARK: - Personal Information
+                // Personal Information
                 Section(header: Text("PERSONAL INFO")) {
                     HStack {
                         Text("Full Name")

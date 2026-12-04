@@ -19,7 +19,7 @@ struct NearbyUserItem: Identifiable {
     }
 }
 
-// MARK: - Realistic Expanding Water Ripple Waves
+// Realistic Expanding Water Ripple Waves
 struct WaterRippleRingsView: View {
     let color: Color
     @State private var wave1 = false
@@ -102,18 +102,18 @@ struct WaterRippleRingsView: View {
     }
 }
 
-struct BumpActionSheet: View {
+struct ProximityActionSheet: View {
     @Environment(\.dismiss) private var dismiss
     private var net = NetworkManager.shared
     
-    enum BumpMode {
+    enum ProximityMode {
         case selectMode
         case selectOuting
         case scanningRadar(actionType: String, outingId: String?, outingTitle: String?)
         case sentSuccess(name: String)
     }
     
-    @State private var mode: BumpMode = .selectMode
+    @State private var mode: ProximityMode = .selectMode
     @State private var isPulsing = false
     @State private var isSending = false
     
@@ -197,7 +197,7 @@ struct BumpActionSheet: View {
         }
     }
     
-    // MARK: - Step 1: Mode Selection (2 Options on Shake)
+    // Step 1: Mode Selection (2 Options on Shake)
     private var modeSelectionView: some View {
         VStack(spacing: 22) {
             // Animated Phone Wave Icon
@@ -332,7 +332,7 @@ struct BumpActionSheet: View {
         }
     }
     
-    // MARK: - Step 2: Select Outing View
+    // Step 2: Select Outing View
     private var outingSelectionView: some View {
         VStack(spacing: 16) {
             Text("Select which outing to invite nearby friends to:")
@@ -379,7 +379,7 @@ struct BumpActionSheet: View {
         }
     }
     
-    // MARK: - Step 3: Realistic Water Ripple Waves with My Profile Photo in Center
+    // Step 3: Realistic Water Ripple Waves with My Profile Photo in Center
     private func rippleRadarScanView(actionType: String, outingId: String?, outingTitle: String?) -> some View {
         VStack(spacing: 18) {
             // Ripple Waves Animation Stage
@@ -468,7 +468,7 @@ struct BumpActionSheet: View {
                                 let isAlreadyConnected: Bool = (actionType == "friend_request" && isFriend) || (actionType == "outing_invite" && isAlreadyInOuting)
                                 
                                 Button {
-                                    triggerBump(targetUser: user, actionType: actionType, outingId: outingId, outingTitle: outingTitle)
+                                    triggerProximity(targetUser: user, actionType: actionType, outingId: outingId, outingTitle: outingTitle)
                                 } label: {
                                     HStack(spacing: 14) {
                                         Circle()
@@ -596,7 +596,7 @@ struct BumpActionSheet: View {
         }
     }
     
-    // MARK: - Step 4: Success Feedback
+    // Step 4: Success Feedback
     private func sentSuccessView(targetName: String) -> some View {
         VStack(spacing: 20) {
             Spacer()
@@ -637,13 +637,13 @@ struct BumpActionSheet: View {
         }
     }
     
-    private func triggerBump(targetUser: UserDTO, actionType: String, outingId: String?, outingTitle: String?) {
+    private func triggerProximity(targetUser: UserDTO, actionType: String, outingId: String?, outingTitle: String?) {
         HapticFeedbackEngine.stopHeartbeatScanner()
         isSending = true
         HapticFeedbackEngine.impact(.medium)
         
         Task {
-            let success = await net.sendBump(
+            let success = await net.sendProximity(
                 targetUserId: targetUser.id,
                 actionType: actionType,
                 outingId: outingId,
