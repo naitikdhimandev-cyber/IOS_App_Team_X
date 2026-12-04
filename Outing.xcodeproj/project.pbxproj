@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		134DC1FF71744B4F91ED15B2 /* Outing/Auth/ServerConfigSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 936B2F3D9BD84685A86C8750 /* Outing/Auth/ServerConfigSheet.swift */; };
 		233269A1ED934A198CDEFC42 /* Outing/Views/Outings/SwipeToLockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F464E59E4B486C876DF650 /* Outing/Views/Outings/SwipeToLockView.swift */; };
 		3CD47ADF0DE94C61996AE7EE /* Outing/Views/Social/SocialView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D332375D605A49C6958C4B5B /* Outing/Views/Social/SocialView.swift */; };
 		473F75D42BBB44779C4DE93C /* Outing/OutingApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED5FFD8A73DE483ABB721050 /* Outing/OutingApp.swift */; };
@@ -29,7 +28,6 @@
 		BDA45B31934B44C4B325BEBE /* Outing/Auth/SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9F8811DB76141B79E6B2849 /* Outing/Auth/SignInView.swift */; };
 		C11F4419127C4101B79846D4 /* Outing/Views/Profile/ProfileSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CDCCB9BD3294961A14B7C15 /* Outing/Views/Profile/ProfileSheetView.swift */; };
 		C11F4419127C4101B79846E1 /* Outing/Views/Profile/EditProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CDCCB9BD3294961A14B7CE1 /* Outing/Views/Profile/EditProfileView.swift */; };
-		C11F4419127C4101B79846F2 /* Outing/Views/Gateway/ServerGatewayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CDCCB9BD3294961A14B7CF2 /* Outing/Views/Gateway/ServerGatewayView.swift */; };
 		C13017D55ADE40ECB9DFDC63 /* Outing/Views/Memories/MemoriesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4EA3DCFD5294FB98DF1C163 /* Outing/Views/Memories/MemoriesView.swift */; };
 		C1D3F137E11C4CA9872C8CE2 /* Outing/Theme/Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1186530B16E94D7CA1E3FB9D /* Outing/Theme/Theme.swift */; };
 		C3356152971A41559FB5DF69 /* Outing/Views/Social/SharedActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A772D54F4C41450B9764A8BF /* Outing/Views/Social/SharedActivityView.swift */; };
@@ -61,8 +59,6 @@
 		86B8F15E06214A4599DE6F33 /* Outing/Network/LinkMetadataService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outing/Network/LinkMetadataService.swift; sourceTree = "<group>"; };
 		8CDCCB9BD3294961A14B7C15 /* Outing/Views/Profile/ProfileSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outing/Views/Profile/ProfileSheetView.swift; sourceTree = "<group>"; };
 		8CDCCB9BD3294961A14B7CE1 /* Outing/Views/Profile/EditProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outing/Views/Profile/EditProfileView.swift; sourceTree = "<group>"; };
-		8CDCCB9BD3294961A14B7CF2 /* Outing/Views/Gateway/ServerGatewayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outing/Views/Gateway/ServerGatewayView.swift; sourceTree = "<group>"; };
-		936B2F3D9BD84685A86C8750 /* Outing/Auth/ServerConfigSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outing/Auth/ServerConfigSheet.swift; sourceTree = "<group>"; };
 		A10101010101010101010001 /* Outing/Views/Proximity/ShakeDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outing/Views/Proximity/ShakeDetector.swift; sourceTree = "<group>"; };
 		A10101010101010101010002 /* Outing/Views/Proximity/ProximityActionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outing/Views/Proximity/ProximityActionSheet.swift; sourceTree = "<group>"; };
 		A10101010101010101010003 /* Outing/Views/Proximity/IncomingProximityBannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outing/Views/Proximity/IncomingProximityBannerView.swift; sourceTree = "<group>"; };
@@ -129,7 +125,6 @@
 				DF186BBC0945484C979F2D61 /* Outing/Auth/OnboardingView.swift */,
 				0AF59CDB7E2145B6B44AAF38 /* Outing/Auth/SignUpView.swift */,
 				E9F8811DB76141B79E6B2849 /* Outing/Auth/SignInView.swift */,
-				936B2F3D9BD84685A86C8750 /* Outing/Auth/ServerConfigSheet.swift */,
 				B207DBE839244722B5B3561E /* Outing/Views/RootView.swift */,
 				E80AA063D7454E64B92351B4 /* Outing/Views/MainTabView.swift */,
 				13F40E75DE744878A59926C7 /* Outing/Views/Outings/OutingsListView.swift */,
@@ -140,7 +135,6 @@
 				D4EA3DCFD5294FB98DF1C163 /* Outing/Views/Memories/MemoriesView.swift */,
 				8CDCCB9BD3294961A14B7C15 /* Outing/Views/Profile/ProfileSheetView.swift */,
 				8CDCCB9BD3294961A14B7CE1 /* Outing/Views/Profile/EditProfileView.swift */,
-				8CDCCB9BD3294961A14B7CF2 /* Outing/Views/Gateway/ServerGatewayView.swift */,
 				0896D0FB88AF47D094AF7F82 /* Outing/Assets.xcassets */,
 				3ADDA094ECCF4907A3719CD6 /* Outing/Info.plist */,
 				FED96E9072234E818D1F5009 /* Products */,
@@ -236,7 +230,6 @@
 				7AAE6E0745A141668D2D5221 /* Outing/Auth/OnboardingView.swift in Sources */,
 				87F8F4BDC143429C9987CA1E /* Outing/Auth/SignUpView.swift in Sources */,
 				BDA45B31934B44C4B325BEBE /* Outing/Auth/SignInView.swift in Sources */,
-				134DC1FF71744B4F91ED15B2 /* Outing/Auth/ServerConfigSheet.swift in Sources */,
 				8EF3F0EFEB4E4E918BC22F0E /* Outing/Views/RootView.swift in Sources */,
 				B3611091A3194C3580F243DA /* Outing/Views/MainTabView.swift in Sources */,
 				8621D508461A4CB7B0B11420 /* Outing/Views/Outings/OutingsListView.swift in Sources */,
@@ -247,7 +240,6 @@
 				C13017D55ADE40ECB9DFDC63 /* Outing/Views/Memories/MemoriesView.swift in Sources */,
 				C11F4419127C4101B79846D4 /* Outing/Views/Profile/ProfileSheetView.swift in Sources */,
 				C11F4419127C4101B79846E1 /* Outing/Views/Profile/EditProfileView.swift in Sources */,
-				C11F4419127C4101B79846F2 /* Outing/Views/Gateway/ServerGatewayView.swift in Sources */,
 				D141A9CA50064433B049E971 /* Outing/Network/LinkMetadataService.swift in Sources */,
 				233269A1ED934A198CDEFC42 /* Outing/Views/Outings/SwipeToLockView.swift in Sources */,
 				789C493F77F144F0B2703251 /* Outing/Views/Onboarding/InviteFriendsWelcomeView.swift in Sources */,

@@ -761,37 +761,16 @@ struct StoryDTO: Codable, Identifiable {
     }
 }
 
-#if targetEnvironment(simulator)
-private let defaultServerBaseURL = "http://127.0.0.1:8000"
-#else
-private let defaultServerBaseURL = "https://ios-app-backend-qjc7.vercel.app"
-#endif
+private let productionServerBaseURL = "https://ios-app-backend-qjc7.vercel.app"
 
 // MARK: - Central Real-Time Store & Sync Engine
 @Observable
 final class NetworkManager {
     static let shared = NetworkManager()
     
-    // Automatically selects 127.0.0.1 for Simulator or Wi-Fi IP for physical iPhone!
+    // Fixed Production Vercel Backend URL
     var baseURLString: String {
-        get {
-            UserDefaults.standard.string(forKey: "outing_server_url") ?? defaultServerBaseURL
-        }
-        set {
-            var clean = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            while clean.hasSuffix("/") {
-                clean.removeLast()
-            }
-            if !clean.isEmpty && !clean.hasPrefix("http://") && !clean.hasPrefix("https://") {
-                clean = "http://" + clean
-            }
-            UserDefaults.standard.set(clean, forKey: "outing_server_url")
-            reconnectWebSocket()
-            Task.detached(priority: .utility) { [weak self] in
-                await self?.fetchOutings()
-                await self?.fetchFriendLocations()
-            }
-        }
+        productionServerBaseURL
     }
     
     // Live Server Data

@@ -42,21 +42,6 @@ struct SignUpView: View {
                                 .font(.caption.bold())
                                 .foregroundColor(.red)
                         }
-                        
-                        Divider()
-                        
-                        // Offline Demo Bypass Button
-                        Button {
-                            continueOfflineDemo()
-                        } label: {
-                            HStack {
-                                Image(systemName: "bolt.fill")
-                                    .foregroundColor(.orange)
-                                Text("Continue in Offline Demo Mode")
-                                    .font(.caption.bold())
-                                    .foregroundColor(OutingTheme.primaryText)
-                            }
-                        }
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -159,19 +144,5 @@ struct SignUpView: View {
                 }
             }
         }
-    }
-    
-    private func continueOfflineDemo() {
-        let name = fullName.isEmpty ? "Naitik Dhiman" : fullName
-        let uname = username.isEmpty ? "naitik" : username
-        let user = UserAccount(
-            id: UUID().uuidString,
-            username: uname,
-            email: "\(uname)@outing.app",
-            fullName: name,
-            city: "Dehradun, India",
-            phoneNumber: phoneNumber.isEmpty ? "+91 98765 43210" : phoneNumber
-        )
-        AuthManager.shared.saveOfflineSession(user: user)
     }
 }
