@@ -281,21 +281,65 @@ struct OnboardingView: View {
     }
     
     // MARK: - Sign-In Handlers
+    @State private var appleSignInCoordinator = AppleSignInCoordinator()
+    
     private func handleAppleSignIn() {
         let generator = UIImpactFeedbackGenerator(style: .medium)
         generator.impactOccurred()
         
-        Task {
-            do {
-                try await AuthManager.shared.loginWithApple(
-                    appleId: "apple-user-\(UUID().uuidString.prefix(6))",
-                    email: "apple_user@icloud.com",
-                    fullName: "Apple Explorer"
-                )
-            } catch {
-                print("Apple sign in error: \(error)")
+        appleSignInCoordinator.startSignIn { result in
+            switch result {
+            case .success(let cred):
+                let nameParts = [cred.fullName?.givenName, cred.fullName?.familyName].compactMap { $0 }.filter { !$0.isEmpty }
+                let resolvedName = nameParts.isEmpty ? nil : nameParts.joined(separator: " ")
+                Task {
+                    do {
+                        try await AuthManager.shared.loginWithApple(
+                            appleId: cred.user,
+                            email: cred.email,
+                            fullName: resolvedName
+                        )
+                    } catch {
+                        print("Apple sign in error: \(error)")
+                    }
+                }
+            case .failure(let error):
+                print("Apple authorization cancelled or failed: \(error.localizedDescription)")
             }
         }
+    }
+}
+
+final class AppleSignInCoordinator: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+    private var onComplete: ((Result<ASAuthorizationAppleIDCredential, Error>) -> Void)?
+    
+    func startSignIn(onComplete: @escaping (Result<ASAuthorizationAppleIDCredential, Error>) -> Void) {
+        self.onComplete = onComplete
+        let provider = ASAuthorizationAppleIDProvider()
+        let request = provider.createRequest()
+        request.requestedScopes = [.fullName, .email]
+        
+        let controller = ASAuthorizationController(authorizationRequests: [request])
+        controller.delegate = self
+        controller.presentationContextProvider = self
+        controller.performRequests()
+    }
+    
+    func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows }
+            .first { $0.isKeyWindow } ?? UIWindow()
+    }
+    
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
+        if let cred = authorization.credential as? ASAuthorizationAppleIDCredential {
+            onComplete?(.success(cred))
+        }
+    }
+    
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        onComplete?(.failure(error))
     }
 }
 
