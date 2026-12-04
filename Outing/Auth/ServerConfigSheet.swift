@@ -53,6 +53,16 @@ struct ServerConfigSheet: View {
                     }
                     
                     Button {
+                        serverURL = "https://ios-app-backend-qjc7.vercel.app"
+                        testConnection()
+                    } label: {
+                        HStack {
+                            Image(systemName: "cloud.fill")
+                            Text("Vercel Cloud (Live HTTPS)")
+                        }
+                    }
+                    
+                    Button {
                         serverURL = "http://172.20.10.5:8000"
                         testConnection()
                     } label: {
