@@ -2189,7 +2189,8 @@ final class NetworkManager {
         baseURLString.lowercased().contains("vercel.app")
     }
     
-    private func syncIfNeeded() async {
+    /// Checks `/api/sync/version` (~50 bytes) first; skips heavy downloads if `localVersion == serverVersion`.
+    func syncIfNeeded(includeFullSync: Bool = false) async {
         guard let url = URL(string: "\(baseURLString)/api/sync/version") else { return }
         do {
             let (data, response) = try await urlSession.data(from: url)
@@ -2208,6 +2209,12 @@ final class NetworkManager {
             await fetchOutings()
             await fetchCrews()
             await fetchPendingFriendRequests()
+            if includeFullSync {
+                await fetchMemories()
+                await fetchStories()
+                await fetchFriends()
+                await fetchExploreSpots()
+            }
         } catch {
             // Silently ignore transient network hiccups during background check
         }
