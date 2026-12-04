@@ -256,79 +256,71 @@ struct OutingsListView: View {
     }
     
     // View for the top header area
-    private var headerView: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: OutingsHomeConfig.headerTitleSubtitleSpacing) {
-                Text("Outings")
-                    .font(.system(size: OutingsHomeConfig.headlineFontSize, weight: .bold, design: .rounded))
-                    .tracking(OutingsHomeConfig.headlineTracking)
-                    .foregroundColor(OutingTheme.primaryText)
+        private var headerView: some View {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: OutingsHomeConfig.headerTitleSubtitleSpacing) {
+                    Text("Outings")
+                        .font(.system(size: OutingsHomeConfig.headlineFontSize, weight: .bold, design: .rounded))
+                        .tracking(OutingsHomeConfig.headlineTracking)
+                        .foregroundColor(OutingTheme.primaryText)
+                    
+                    Text("WANDER TOGETHER")
+                        .font(.system(size: OutingsHomeConfig.subtitleFontSize, weight: .bold, design: .rounded))
+                        .tracking(OutingsHomeConfig.subtitleTracking)
+                        .foregroundColor(OutingTheme.secondaryText)
+                }
                 
-                Text("WANDER TOGETHER")
-                    .font(.system(size: OutingsHomeConfig.subtitleFontSize, weight: .bold, design: .rounded))
-                    .tracking(OutingsHomeConfig.subtitleTracking)
-                    .foregroundColor(OutingTheme.secondaryText)
-            }
-            
-            Spacer()
-            
-            HStack(spacing: 10) {
-                // Alerts Pill Button (Image 1)
-                Button {
-                    showingAlertsSheet = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Text("Alerts")
-                            .font(.system(size: 15, weight: .semibold, design: .rounded))
-                            .foregroundColor(Color(hex: "1F2937"))
-                        
+                Spacer()
+                
+                HStack(spacing: 10) {
+                    // Glass circular alerts bell button
+                    Button {
+                        showingAlertsSheet = true
+                    } label: {
                         ZStack(alignment: .topTrailing) {
                             Image(systemName: "bell.fill")
-                                .font(.system(size: 13))
-                                .foregroundColor(Color(hex: "1F2937"))
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(Color(hex: "1F2937"))
                             
                             if unreadAlertsCount > 0 {
                                 Circle()
                                     .fill(OutingsHomeConfig.brandCoral)
-                                    .frame(width: 7, height: 7)
-                                    .offset(x: 4, y: -4)
+                                    .frame(width: 8, height: 8)
+                                    .offset(x: 4, y: -3)
                             }
                         }
+                        .frame(width: 44, height: 44)
+                        .background(Color.white)
+                        .clipShape(Circle())
+                        .shadow(color: Color.black.opacity(0.06), radius: 8, y: 3)
                     }
-                    .padding(.horizontal, 16)
-                    .frame(height: OutingsHomeConfig.createButtonSize)
-                    .background(Color.white)
-                    .clipShape(Capsule())
-                    .shadow(color: Color.black.opacity(0.06), radius: 8, y: 3)
-                }
-                .buttonStyle(.plain)
-                
-                // Circular Coral "+" Action Button
-                Button {
-                    selectedSpotForOuting = nil
-                    showingCreateSheet = true
-                } label: {
-                    ZStack {
-                        Circle()
-                            .fill(
+                    .buttonStyle(.plain)
+                    
+                    // Separate Coral "+" Circle Button
+                    Button {
+                        selectedSpotForOuting = nil
+                        showingCreateSheet = true
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .background(
                                 LinearGradient(
                                     colors: [OutingsHomeConfig.coralGradientStart, OutingsHomeConfig.coralGradientEnd],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
-                                )
+                                ),
+                                in: Circle()
                             )
-                            .frame(width: OutingsHomeConfig.createButtonSize, height: OutingsHomeConfig.createButtonSize)
                             .shadow(color: OutingsHomeConfig.brandCoral.opacity(0.35), radius: 8, y: 4)
-                        
-                        Image(systemName: "plus")
-                            .font(.system(size: OutingsHomeConfig.createButtonPlusIconSize, weight: .bold))
-                            .foregroundColor(.white)
                     }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
         }
-    }
+    
+    
     
     // Section displaying your outings and hero card
     private var yourOutingsHeroSection: some View {

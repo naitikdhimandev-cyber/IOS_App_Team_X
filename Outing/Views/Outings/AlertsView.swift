@@ -1,7 +1,7 @@
 import SwiftUI
 import MapKit
 
-// Alerts Main View (Image 2)
+// Alerts Main View
 struct AlertsView: View {
     @Environment(\.dismiss) private var dismiss
     private var net = NetworkManager.shared

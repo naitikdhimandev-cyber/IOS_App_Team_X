@@ -261,7 +261,7 @@ final class AuthManager {
         }
     }
     
-    // MARK: - Update Real Profile in Database & Local Session
+    // Update Real Profile in Database & Local Session
     func updateProfile(fullName: String, username: String, city: String, phoneNumber: String? = nil, bio: String, avatarColor: String, image: UIImage?) async -> Bool {
         guard let current = currentUser else { return false }
         
@@ -297,7 +297,7 @@ final class AuthManager {
         return true
     }
     
-    // MARK: - Logout
+    // Logout
     func logout() {
         self.currentUser = nil
         UserDefaults.standard.removeObject(forKey: userDefaultsKey)

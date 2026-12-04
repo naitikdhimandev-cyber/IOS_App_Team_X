@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Grouped User Moments Model (Instagram-Style)
+// Grouped User Moments Model (Instagram-Style)
 struct UserMomentGroup: Identifiable, Equatable {
     var id: String { userId }
     let userId: String
@@ -51,7 +51,13 @@ struct SocialView: View {
         return group.moments.allSatisfy { viewedMomentIds.contains($0.id) }
     }
     
-    // MARK: - Grouped Moments (Grouped by User)
+    private var pendingRequestsCount: Int {
+        let friendReqs = net.pendingFriendRequests.count
+        let crewInvites = net.crews.filter { $0.isPendingInvite(forUser: AuthManager.shared.currentUser?.id) }.count
+        return friendReqs + crewInvites
+    }
+    
+    // Grouped Moments (Grouped by User)
     private var groupedMoments: [UserMomentGroup] {
         let currentUserId = AuthManager.shared.currentUser?.id
         let friendIds = Set(net.friends.map { $0.id })
@@ -117,7 +123,12 @@ struct SocialView: View {
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 24) {
+                    
+                    // MARK: - 0. Matching Top Header
+                    headerView
+                        .padding(.horizontal, OutingsHomeConfig.screenHorizontalPadding)
+                        .padding(.top, OutingsHomeConfig.headerTopPadding)
                     
                     // MARK: - 1. Moments Bar (Grouped by User with Unviewed Rings)
                     momentsSection
@@ -131,7 +142,7 @@ struct SocialView: View {
                     // MARK: - 4. "Your friends" Section
                     yourFriendsSection
                 }
-                .padding(.bottom, 40)
+                .padding(.bottom, OutingsHomeConfig.screenBottomPadding)
             }
             .background(OutingTheme.background.ignoresSafeArea())
             .navigationBarHidden(true)
@@ -173,48 +184,89 @@ struct SocialView: View {
         }
     }
     
-    // MARK: - 1. Moments Section (Clean Indentation & Grouped Circles)
+    // MARK: - Top Header (Matches OutingsListView)
+    private var headerView: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: OutingsHomeConfig.headerTitleSubtitleSpacing) {
+                Text("Social")
+                    .font(.system(size: OutingsHomeConfig.headlineFontSize, weight: .bold, design: .rounded))
+                    .tracking(OutingsHomeConfig.headlineTracking)
+                    .foregroundColor(OutingTheme.primaryText)
+                
+                Text("YOUR CIRCLE")
+                    .font(.system(size: OutingsHomeConfig.subtitleFontSize, weight: .bold, design: .rounded))
+                    .tracking(OutingsHomeConfig.subtitleTracking)
+                    .foregroundColor(OutingTheme.secondaryText)
+            }
+            
+            Spacer()
+        }
+    }
+    
+    // MARK: - Moments Section
     private var momentsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("MOMENTS")
                 .font(.system(size: 11, weight: .bold))
                 .tracking(1.5)
                 .foregroundColor(OutingTheme.secondaryText)
-                .padding(.horizontal, 18)
-                .padding(.top, 10)
+                .padding(.horizontal, OutingsHomeConfig.screenHorizontalPadding)
             
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 16) {
-                    // "+ New" Moment Button
+                    // Add Moment Button (Dashed ring + corner coral badge)
                     Button {
                         showingCreateMomentSheet = true
                     } label: {
                         VStack(spacing: 8) {
-                            ZStack {
+                            ZStack(alignment: .bottomTrailing) {
+                                ZStack {
+                                    Circle()
+                                        .stroke(
+                                            OutingsHomeConfig.brandCoral.opacity(0.45),
+                                            style: StrokeStyle(lineWidth: 2, dash: [5, 4])
+                                        )
+                                        .frame(width: 68, height: 68)
+                                    
+                                    if let photo = AuthManager.shared.currentUser?.uiImage {
+                                        Image(uiImage: photo)
+                                            .resizable()
+                                            .aspectRatio(contentMode: .fill)
+                                            .frame(width: 58, height: 58)
+                                            .clipShape(Circle())
+                                    } else {
+                                        Circle()
+                                            .fill(OutingsHomeConfig.brandCoral.opacity(0.10))
+                                            .frame(width: 58, height: 58)
+                                            .overlay(
+                                                Image(systemName: "camera.fill")
+                                                    .font(.system(size: 20, weight: .semibold))
+                                                    .foregroundColor(OutingsHomeConfig.brandCoral)
+                                            )
+                                    }
+                                }
+                                
+                                // Small coral "+" badge
                                 Circle()
                                     .fill(
                                         LinearGradient(
-                                            colors: [
-                                                Color(red: 255/255, green: 120/255, blue: 80/255),
-                                                Color(red: 255/255, green: 90/255, blue: 50/255)
-                                            ],
+                                            colors: [OutingsHomeConfig.coralGradientStart, OutingsHomeConfig.coralGradientEnd],
                                             startPoint: .topLeading,
                                             endPoint: .bottomTrailing
                                         )
                                     )
-                                    .frame(width: 66, height: 66)
+                                    .frame(width: 22, height: 22)
                                     .overlay(
-                                        Circle()
-                                            .stroke(Color.white.opacity(0.2), lineWidth: 2)
+                                        Image(systemName: "plus")
+                                            .font(.system(size: 11, weight: .bold))
+                                            .foregroundColor(.white)
                                     )
-                                    .shadow(color: Color(hex: "FF6542").opacity(0.3), radius: 6, y: 3)
-                                
-                                Image(systemName: "plus")
-                                    .font(.system(size: 24, weight: .bold))
-                                    .foregroundColor(.white)
+                                    .overlay(
+                                        Circle().stroke(OutingTheme.background, lineWidth: 2)
+                                    )
                             }
                             
-                            Text("New")
+                            Text("Add Moment")
                                 .font(.system(size: 12, weight: .semibold, design: .rounded))
                                 .foregroundColor(OutingTheme.primaryText)
                         }
@@ -231,11 +283,10 @@ struct SocialView: View {
                         } label: {
                             VStack(spacing: 8) {
                                 ZStack {
-                                    // Outer Ring: Colorful gradient if unviewed, muted subtle if viewed
                                     if allViewed {
                                         Circle()
                                             .stroke(Color.gray.opacity(0.35), lineWidth: 1.5)
-                                            .frame(width: 70, height: 70)
+                                            .frame(width: 68, height: 68)
                                     } else {
                                         Circle()
                                             .stroke(
@@ -250,10 +301,9 @@ struct SocialView: View {
                                                 ),
                                                 lineWidth: 2.5
                                             )
-                                            .frame(width: 70, height: 70)
+                                            .frame(width: 68, height: 68)
                                     }
                                     
-                                    // User Profile Photo Cover
                                     Group {
                                         if group.isCurrentUser, let photo = AuthManager.shared.currentUser?.uiImage {
                                             Image(uiImage: photo)
@@ -294,11 +344,10 @@ struct SocialView: View {
                                                 )
                                         }
                                     }
-                                    .frame(width: 60, height: 60)
+                                    .frame(width: 58, height: 58)
                                     .clipShape(Circle())
                                 }
                                 
-                                // Label under circle
                                 Text(group.isCurrentUser ? "Your Moment" : group.userName)
                                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                                     .foregroundColor(allViewed ? OutingTheme.secondaryText : OutingTheme.primaryText)
@@ -309,15 +358,14 @@ struct SocialView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, OutingsHomeConfig.screenHorizontalPadding)
             }
         }
     }
     
-    // MARK: - 2. Action Buttons ("Invite Link" & "Scan QR")
+    // MARK: - Action Buttons ("Invite Link" & "Scan QR")
     private var actionButtonsRow: some View {
         HStack(spacing: 12) {
-            // Invite using link (ShareLink)
             ShareLink(
                 item: "Join my crew on Outing! Connect with me: https://outing.app/join?ref=\(AuthManager.shared.currentUser?.id ?? "friend")"
             ) {
@@ -354,7 +402,6 @@ struct SocialView: View {
             }
             .buttonStyle(.plain)
             
-            // Scan QR Button
             Button {
                 showingQRScanner = true
             } label: {
@@ -391,21 +438,20 @@ struct SocialView: View {
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, OutingsHomeConfig.screenHorizontalPadding)
     }
     
-    // MARK: - 3. "Your crews" Section
+    // MARK: - "Your crews" Section
     private var yourCrewsSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // Header: "Your crews" + count and "+ New Crew"
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center) {
                 HStack(spacing: 6) {
                     Text("Your crews")
-                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .font(.system(size: OutingsHomeConfig.sectionTitleFontSize, weight: .bold, design: .rounded))
                         .foregroundColor(OutingTheme.primaryText)
                     
                     Text("\(myCrews.count)")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.system(size: 13, weight: .bold))
                         .foregroundColor(OutingTheme.secondaryText)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2)
@@ -415,36 +461,63 @@ struct SocialView: View {
                 
                 Spacer()
                 
+                if !myCrews.isEmpty {
+                    Button {
+                        showingCreateCrewSheet = true
+                    } label: {
+                        Text("+ New Crew")
+                            .font(.system(size: OutingsHomeConfig.sectionLinkFontSize, weight: .semibold))
+                            .foregroundColor(OutingsHomeConfig.brandCoral)
+                    }
+                }
+            }
+            .padding(.horizontal, OutingsHomeConfig.screenHorizontalPadding)
+            
+            if myCrews.isEmpty {
                 Button {
                     showingCreateCrewSheet = true
                 } label: {
-                    Text("+ New Crew")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(OutingTheme.brandOrange)
-                }
-            }
-            .padding(.horizontal, 18)
-            
-            // Horizontal Crews Slider
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 14) {
-                    if myCrews.isEmpty {
-                        Button {
-                            showingCreateCrewSheet = true
-                        } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: "plus.circle.fill")
-                                    .foregroundColor(OutingTheme.brandOrange)
-                                Text("Create First Crew")
-                                    .font(.subheadline.bold())
-                                    .foregroundColor(OutingTheme.primaryText)
-                            }
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, 16)
-                            .background(OutingTheme.cardBackground)
-                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    HStack(spacing: 14) {
+                        Circle()
+                            .fill(OutingsHomeConfig.brandCoral.opacity(0.12))
+                            .frame(width: 44, height: 44)
+                            .overlay(
+                                Image(systemName: "plus")
+                                    .font(.system(size: 18, weight: .bold))
+                                    .foregroundColor(OutingsHomeConfig.brandCoral)
+                            )
+                        
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Create Your First Crew")
+                                .font(.system(size: 15, weight: .bold, design: .rounded))
+                                .foregroundColor(OutingTheme.primaryText)
+                            
+                            Text("Group friends together for faster plans")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundColor(OutingTheme.secondaryText)
                         }
-                    } else {
+                        
+                        Spacer()
+                        
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(OutingTheme.secondaryText.opacity(0.6))
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity)
+                    .background(OutingTheme.cardBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .stroke(Color.primary.opacity(0.06), lineWidth: 1)
+                    )
+                    .shadow(color: Color.black.opacity(0.04), radius: 6, y: 3)
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, OutingsHomeConfig.screenHorizontalPadding)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 14) {
                         ForEach(myCrews) { crew in
                             NavigationLink(destination: CrewDetailView(crewId: crew.id)) {
                                 crewCardView(crew: crew)
@@ -452,16 +525,15 @@ struct SocialView: View {
                             .buttonStyle(.plain)
                         }
                     }
+                    .padding(.horizontal, OutingsHomeConfig.screenHorizontalPadding)
                 }
-                .padding(.horizontal, 18)
             }
         }
     }
     
-    // MARK: - Crew Card View
+    // Crew Card View
     private func crewCardView(crew: CrewDTO) -> some View {
         VStack(spacing: 10) {
-            // Center Logo Circle
             Group {
                 if let uiImg = crew.uiImage {
                     Image(uiImage: uiImg)
@@ -523,18 +595,17 @@ struct SocialView: View {
         .shadow(color: Color.black.opacity(0.04), radius: 6, y: 3)
     }
     
-    // MARK: - 4. "Your friends" Section
+    // MARK: - "Your friends" Section
     private var yourFriendsSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // Header: "Your friends" + count and "Requests" (Red dot ONLY if pending requests > 0)
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center) {
                 HStack(spacing: 6) {
                     Text("Your friends")
-                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .font(.system(size: OutingsHomeConfig.sectionTitleFontSize, weight: .bold, design: .rounded))
                         .foregroundColor(OutingTheme.primaryText)
                     
                     Text("\(net.friends.count)")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.system(size: 13, weight: .bold))
                         .foregroundColor(OutingTheme.secondaryText)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2)
@@ -544,37 +615,38 @@ struct SocialView: View {
                 
                 Spacer()
                 
-                // Requests Interactive Button with Conditional Red Dot
+                // SF Symbol-only Requests Button
                 Button {
                     showingRequestsSheet = true
                 } label: {
-                    HStack(spacing: 6) {
-                        Text("Requests")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(OutingTheme.secondaryText)
+                    ZStack(alignment: .topTrailing) {
+                        Image(systemName: "person.badge.plus")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Color(hex: "1F2937"))
+                            .frame(width: 34, height: 34)
+                            .contentShape(Rectangle())
                         
-                        // ONLY SHOW RED DOT WHEN THERE IS AN ACTUAL PENDING FRIEND REQUEST OR CREW INVITE
-                        if !net.pendingFriendRequests.isEmpty || !net.crews.filter({ $0.isPendingInvite(forUser: AuthManager.shared.currentUser?.id) }).isEmpty {
+                        if pendingRequestsCount > 0 {
                             Circle()
-                                .fill(Color(red: 255/255, green: 65/255, blue: 75/255))
+                                .fill(OutingsHomeConfig.brandCoral)
                                 .frame(width: 8, height: 8)
+                                .offset(x: -2, y: 4)
                         }
                     }
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, OutingsHomeConfig.screenHorizontalPadding)
             
-            // Friends List Card with Divider Lines and Clean Alignment
             if net.friends.isEmpty {
-                VStack(spacing: 12) {
+                VStack(spacing: 10) {
                     Image(systemName: "person.2.slash")
-                        .font(.system(size: 36))
-                        .foregroundColor(OutingTheme.secondaryText)
+                        .font(.system(size: 34))
+                        .foregroundColor(OutingTheme.secondaryText.opacity(0.7))
                     Text("No Friends Yet")
-                        .font(.headline)
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
                         .foregroundColor(OutingTheme.primaryText)
-                    Text("Tap 'Invite Link' or 'Scan QR' to add your friends!")
+                    Text("Tap 'Invite link' or 'Scan QR' to add your friends!")
                         .font(.caption)
                         .foregroundColor(OutingTheme.secondaryText)
                 }
@@ -582,7 +654,12 @@ struct SocialView: View {
                 .padding(.vertical, 32)
                 .background(OutingTheme.cardBackground)
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .padding(.horizontal, 18)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .stroke(Color.primary.opacity(0.06), lineWidth: 1)
+                )
+                .shadow(color: Color.black.opacity(0.04), radius: 6, y: 3)
+                .padding(.horizontal, OutingsHomeConfig.screenHorizontalPadding)
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(net.friends.enumerated()), id: \.element.id) { index, friend in
@@ -590,7 +667,6 @@ struct SocialView: View {
                             SharedActivityView(friendName: friend.full_name, friendUsername: friend.username)
                         } label: {
                             HStack(spacing: 14) {
-                                // Friend Avatar
                                 Group {
                                     if let uiImg = friend.uiImage {
                                         Image(uiImage: uiImg)
@@ -667,7 +743,7 @@ struct SocialView: View {
                         .stroke(Color.primary.opacity(0.06), lineWidth: 1)
                 )
                 .shadow(color: Color.black.opacity(0.04), radius: 6, y: 3)
-                .padding(.horizontal, 18)
+                .padding(.horizontal, OutingsHomeConfig.screenHorizontalPadding)
             }
         }
     }

@@ -66,13 +66,13 @@ struct CreateStorySheet: View {
                             if isPosting {
                                 ProgressView()
                                     .tint(.white)
-                                Text("Sharing Moment...")
+                                Text("Sharing Memory...")
                                     .font(.headline)
                                     .foregroundColor(.white)
                             } else {
                                 Image(systemName: "paperplane.fill")
                                     .font(.system(size: 15, weight: .semibold))
-                                Text(selectedUIImage != nil ? "Share Moment" : "Select Photo to Share")
+                                Text(selectedUIImage != nil ? "Share Memory" : "Select Photo to Share")
                                     .font(.system(size: 16, weight: .bold))
                             }
                         }
@@ -111,7 +111,7 @@ struct CreateStorySheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(OutingTheme.background.ignoresSafeArea())
-            .navigationTitle("New Moment")
+            .navigationTitle("New Memory")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -221,7 +221,7 @@ struct CreateStorySheet: View {
                         .font(.system(size: 18, weight: .bold))
                         .foregroundColor(OutingTheme.primaryText)
                     
-                    Text("Choose a moment from your photo library\nto share with your friends and crews")
+                    Text("Choose a memory from your photo library\nto share with your friends and crews")
                         .font(.system(size: 13))
                         .foregroundColor(OutingTheme.secondaryText)
                         .multilineTextAlignment(.center)
