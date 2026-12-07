@@ -408,6 +408,8 @@ final class AuthManager {
             avatarColor: avatarColor,
             profileImageBase64: base64String
         )
+        // Only update the local session if the server accepted the change.
+        guard success else { return false }
         
         var updated = current
         updated.fullName = fullName

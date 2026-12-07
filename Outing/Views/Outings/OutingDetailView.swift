@@ -2744,7 +2744,7 @@ struct SharePlaceModalView: View {
                     linkTitle: place.link_title ?? place.name,
                     linkImageUrl: place.link_image_url
                 )
-                success = (res != nil)
+                success = res
             }
             if !success {
                 let res = await net.addCardFromUrl(outingId: selectedOutingId, url: clean)
