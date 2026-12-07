@@ -972,7 +972,7 @@ struct DiscoverMapView: View {
 struct AddSpotToOutingSheet: View {
     let spot: ExploreSpotDTO
     @Environment(\.dismiss) private var dismiss
-    @State private let net = NetworkManager.shared
+    @State private var net = NetworkManager.shared
     @State private var isAdding = false
     @State private var addedToOutingId: String? = nil
     @State private var showCreateNew = false

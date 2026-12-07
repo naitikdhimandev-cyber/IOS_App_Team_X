@@ -21,7 +21,7 @@ struct UserMomentGroup: Identifiable, Equatable {
 }
 
 struct SocialView: View {
-    @State private let net = NetworkManager.shared
+    @State private var net = NetworkManager.shared
     
     // Sheets & Modals
     @State private var showingCreateMomentSheet = false

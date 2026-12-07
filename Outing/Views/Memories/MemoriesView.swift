@@ -4,7 +4,7 @@ import Combine
 
 // MARK: - Memories View (Outing Journal & Shared Albums)
 struct MemoriesView: View {
-    @State private let net = NetworkManager.shared
+    @State private var net = NetworkManager.shared
     
     // Header Customization & Search State
     @AppStorage("custom_memories_header_base64") private var customHeaderBase64: String = ""
@@ -954,7 +954,7 @@ struct HighlightViewerModalView: View {
 struct OutingGalleryDetailView: View {
     let outing: OutingDTO
     @Environment(\.dismiss) private var dismiss
-    @State private let net = NetworkManager.shared
+    @State private var net = NetworkManager.shared
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
     @State private var pickedImage: UIImage? = nil
     @State private var photoCaption: String = ""
