@@ -794,12 +794,18 @@ final class APISession {
     }
 
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
-        let sentToken = isBackend(request.url) ? TokenStore.load() : nil
+        let isOurs = isBackend(request.url)
+        let sentToken = isOurs ? TokenStore.load() : nil
         let result = try await session.data(for: authorized(request))
+        guard isOurs else { return result }
+        // The signed-in account changed (sign-in, sign-out, switch) while this request was in flight:
+        // its response belongs to the OLD session and must never be applied to the new one.
+        if TokenStore.load() != sentToken {
+            throw URLError(.cancelled)
+        }
         // Only a 401 for a request that carried the CURRENT token may sign the user out. A request sent
         // before sign-in (no token) that is rejected late must not log out the session created meanwhile.
-        if let http = result.1 as? HTTPURLResponse, http.statusCode == 401,
-           let sent = sentToken, sent == TokenStore.load() {
+        if let http = result.1 as? HTTPURLResponse, http.statusCode == 401, sentToken != nil {
             AuthManager.shared.handleSessionExpired()
         }
         return result
@@ -911,32 +917,45 @@ final class NetworkManager {
             }
         }
         
-        // 2. Silent Fresh Sync from Server
-        Task {
-            await fetchOutings()
-            await fetchFriendLocations()
-            await fetchMemories()
-            await fetchStories()
-            await fetchExploreSpots()
-            await fetchRegisteredUsers()
-            await fetchFriends()
-            await fetchCrews()
-            await fetchPendingFriendRequests()
-        }
+        // 2. Silent Fresh Sync from Server (only when signed in; the server rejects anonymous requests)
+        Task { await refreshAll() }
         connectWebSocket()
     }
     
+    /// Full refresh of everything for the signed-in user. Called at launch (if signed in) and right after sign-in.
+    func refreshAll() async {
+        guard AuthManager.shared.isAuthenticated else { return }
+        lastKnownSyncVersion = nil
+        await fetchOutings()
+        await fetchFriendLocations()
+        await fetchMemories()
+        await fetchStories()
+        await fetchExploreSpots()
+        await fetchRegisteredUsers()
+        await fetchFriends()
+        await fetchCrews()
+        await fetchPendingFriendRequests()
+    }
+    
     // MARK: - Fetch Isolated Real Outings for Current User from SQLite
-    func fetchOutings() async {
+    @discardableResult
+    func fetchOutings(minVersion: Int? = nil) async -> Bool {
         let currentUserId = AuthManager.shared.currentUser?.id
         var urlString = "\(baseURLString)/api/outings"
         if let uid = currentUserId, !uid.isEmpty {
             urlString += "?user_id=\(uid)"
         }
-        guard let url = URL(string: urlString) else { return }
+        guard let url = URL(string: urlString) else { return false }
         do {
             let (data, response) = try await urlSession.data(from: url)
             if let http = response as? HTTPURLResponse, http.statusCode == 200 {
+                // Several server copies run at once and can briefly lag behind. If this copy reports an older
+                // data version than the one we are syncing to, ignore it (we retry on the next poll).
+                if let minVersion = minVersion,
+                   let header = http.value(forHTTPHeaderField: "x-sync-version"),
+                   let served = Int(header), served < minVersion {
+                    return false
+                }
                 let decoded = try JSONDecoder().decode([OutingDTO].self, from: data)
                 await MainActor.run {
                     self.outings = decoded
@@ -944,12 +963,16 @@ final class NetworkManager {
                     self.lastSyncError = nil
                     OutingDiskCache.shared.save(decoded, forKey: "outings")
                 }
+                return true
             }
         } catch {
-            await MainActor.run {
-                self.lastSyncError = error.localizedDescription
+            if (error as? URLError)?.code != .cancelled {
+                await MainActor.run {
+                    self.lastSyncError = error.localizedDescription
+                }
             }
         }
+        return false
     }
     
     // MARK: - Fetch Real Mutual Friends from SQLite
@@ -1050,6 +1073,8 @@ final class NetworkManager {
         self.pendingFriendRequests = []
         self.crews = []
         self.stories = []
+        self.friendLocations = []
+        self.lastKnownSyncVersion = nil
         OutingDiskCache.shared.clearAllCache()
     }
     
@@ -1635,6 +1660,15 @@ final class NetworkManager {
                         }
                     }
                 }
+            } else if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+                // The server refused the message (e.g. not a member): remove the optimistic copy.
+                await MainActor.run {
+                    if let index = self.outings.firstIndex(where: { $0.id == outingId }) {
+                        self.outings[index].messages.removeAll { $0.id == tempId }
+                        OutingDiskCache.shared.save(self.outings, forKey: "outings")
+                    }
+                    self.lastSyncError = "Message could not be sent."
+                }
             }
         } catch {
             print("Post message error: \(error) - message retained in offline cache")
@@ -1771,6 +1805,9 @@ final class NetworkManager {
                         }
                     }
                 }
+            } else if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+                // The server refused the vote: replace our optimistic toggle with the server's truth.
+                await fetchOutings()
             }
         } catch {
             print("Vote card error: \(error)")
@@ -2239,8 +2276,7 @@ final class NetworkManager {
                 return
             }
             
-            lastKnownSyncVersion = serverVersion
-            await fetchOutings()
+            let outingsOK = await fetchOutings(minVersion: serverVersion)
             await fetchCrews()
             await fetchPendingFriendRequests()
             if includeFullSync {
@@ -2248,6 +2284,10 @@ final class NetworkManager {
                 await fetchStories()
                 await fetchFriends()
                 await fetchExploreSpots()
+            }
+            // Remember the version only after the data really arrived, so a failed or stale fetch is retried.
+            if outingsOK {
+                lastKnownSyncVersion = serverVersion
             }
         } catch {
             // Silently ignore transient network hiccups during background check
