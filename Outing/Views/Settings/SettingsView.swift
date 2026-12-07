@@ -212,6 +212,8 @@ struct SettingsView: View {
                 triggerImpact(.light)
                 Task {
                     await net.updateFriendStatus(name: user?.fullName ?? "You")
+                    // Switching ghost mode OFF must put a fresh real position back on the map.
+                    if !isGhostModeEnabled { LocationManager.shared.broadcastNow() }
                 }
             }
             

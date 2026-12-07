@@ -11,12 +11,33 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
     @Published var authorizationStatus: CLAuthorizationStatus = .notDetermined
     
     private var lastBroadcastLocation: CLLocation? = nil
+    private var lastBroadcastTime: Date = .distantPast
+    private var heartbeat: Timer? = nil
+    /// Re-send the position this often while the app is open, so a standing-still user is not shown as stale.
+    private let heartbeatSeconds: TimeInterval = 120
     
     override init() {
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyBest
         manager.distanceFilter = 15.0
+        heartbeat = Timer.scheduledTimer(withTimeInterval: heartbeatSeconds, repeats: true) { [weak self] _ in
+            self?.broadcastNow()
+        }
+    }
+    
+    /// Sends the latest real GPS fix to the server (used by the heartbeat and after ghost mode is switched off).
+    func broadcastNow() {
+        guard let loc = userLocation, isUsable(loc) else { return }
+        lastBroadcastLocation = loc
+        lastBroadcastTime = Date()
+        syncLocationToServer(loc)
+    }
+    
+    /// Ignore invalid or very imprecise fixes (negative accuracy = invalid; > 150 m is too rough for a map pin).
+    private func isUsable(_ loc: CLLocation) -> Bool {
+        loc.horizontalAccuracy >= 0 && loc.horizontalAccuracy <= 150
+            && abs(loc.timestamp.timeIntervalSinceNow) < 60
     }
     
     func requestPermission() {
@@ -32,11 +53,13 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
     }
     
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let latest = locations.last else { return }
+        guard let latest = locations.last, isUsable(latest) else { return }
         self.userLocation = latest
         
-        if lastBroadcastLocation == nil || latest.distance(from: lastBroadcastLocation!) >= 30.0 {
+        if lastBroadcastLocation == nil || latest.distance(from: lastBroadcastLocation!) >= 30.0
+            || Date().timeIntervalSince(lastBroadcastTime) >= heartbeatSeconds {
             lastBroadcastLocation = latest
+            lastBroadcastTime = Date()
             syncLocationToServer(latest)
         }
     }
@@ -50,7 +73,7 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
             await NetworkManager.shared.updateFriendStatus(
                 name: user.fullName,
                 statusText: "Active on Outing",
-                etaMinutes: 10,
+                etaMinutes: 0,
                 isAtVenue: false,
                 latitude: location.coordinate.latitude,
                 longitude: location.coordinate.longitude,
@@ -120,7 +143,11 @@ struct DiscoverMapView: View {
     
     var liveFriends: [FriendLocationDTO] {
         let currentUserId = AuthManager.shared.currentUser?.id
-        return net.friendLocations.filter { $0.user_id != currentUserId }
+        // Hide pins we cannot date or that are older than 30 minutes (also covers an old offline cache).
+        return net.friendLocations.filter {
+            guard $0.user_id != currentUserId, let d = $0.parsedDate else { return false }
+            return abs(Date().timeIntervalSince(d)) <= 30 * 60
+        }
     }
     
     var body: some View {
