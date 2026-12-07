@@ -292,11 +292,15 @@ struct OnboardingView: View {
             case .success(let cred):
                 let nameParts = [cred.fullName?.givenName, cred.fullName?.familyName].compactMap { $0 }.filter { !$0.isEmpty }
                 let resolvedName = nameParts.isEmpty ? nil : nameParts.joined(separator: " ")
+                guard let tokenData = cred.identityToken,
+                      let identityToken = String(data: tokenData, encoding: .utf8) else {
+                    print("Apple sign in error: missing identity token")
+                    return
+                }
                 Task {
                     do {
                         try await AuthManager.shared.loginWithApple(
-                            appleId: cred.user,
-                            email: cred.email,
+                            identityToken: identityToken,
                             fullName: resolvedName
                         )
                     } catch {

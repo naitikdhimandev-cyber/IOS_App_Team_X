@@ -437,7 +437,10 @@ final class OutingDiskCache {
                 return img
             }
         }
-        guard let url = URL(string: urlString) else { return nil }
+        // App Transport Security is enforced: upgrade plain-http image links to https.
+        guard var components = URLComponents(string: urlString) else { return nil }
+        if components.scheme?.lowercased() == "http" { components.scheme = "https" }
+        guard let url = components.url else { return nil }
         do {
             var request = URLRequest(url: url)
             request.timeoutInterval = 10.0
@@ -763,6 +766,46 @@ struct StoryDTO: Codable, Identifiable {
 
 private let productionServerBaseURL = "https://ios-app-backend-qjc7.vercel.app"
 
+// MARK: - Authenticated API session
+/// Thin wrapper over URLSession that attaches the Bearer access token ONLY to requests for our own
+/// backend host (never to third-party URLs) and signs the user out when the server rejects the token.
+final class APISession {
+    private let session: URLSession
+
+    init(configuration: URLSessionConfiguration) {
+        self.session = URLSession(configuration: configuration)
+    }
+
+    private func isBackend(_ url: URL?) -> Bool {
+        guard let host = url?.host, let backendHost = URL(string: productionServerBaseURL)?.host else { return false }
+        return host.caseInsensitiveCompare(backendHost) == .orderedSame
+    }
+
+    private func authorized(_ request: URLRequest) -> URLRequest {
+        var req = request
+        if isBackend(req.url), let token = TokenStore.load() {
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        return req
+    }
+
+    func data(from url: URL) async throws -> (Data, URLResponse) {
+        try await data(for: URLRequest(url: url))
+    }
+
+    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        let result = try await session.data(for: authorized(request))
+        if let http = result.1 as? HTTPURLResponse, http.statusCode == 401, isBackend(request.url) {
+            AuthManager.shared.handleSessionExpired()
+        }
+        return result
+    }
+
+    func webSocketTask(with url: URL) -> URLSessionWebSocketTask {
+        session.webSocketTask(with: authorized(URLRequest(url: url)))
+    }
+}
+
 // MARK: - Central Real-Time Store & Sync Engine
 @Observable
 final class NetworkManager {
@@ -797,12 +840,12 @@ final class NetworkManager {
     private var webSocketTask: URLSessionWebSocketTask?
     private var pingTimer: Timer?
     private var fallbackPollTimer: Timer?
-    private let urlSession: URLSession = {
+    private let urlSession: APISession = {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 15.0
         config.timeoutIntervalForResource = 30.0
         config.waitsForConnectivity = true
-        return URLSession(configuration: config)
+        return APISession(configuration: config)
     }()
     
     private init() {
