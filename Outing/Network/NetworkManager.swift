@@ -794,8 +794,12 @@ final class APISession {
     }
 
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        let sentToken = isBackend(request.url) ? TokenStore.load() : nil
         let result = try await session.data(for: authorized(request))
-        if let http = result.1 as? HTTPURLResponse, http.statusCode == 401, isBackend(request.url) {
+        // Only a 401 for a request that carried the CURRENT token may sign the user out. A request sent
+        // before sign-in (no token) that is rejected late must not log out the session created meanwhile.
+        if let http = result.1 as? HTTPURLResponse, http.statusCode == 401,
+           let sent = sentToken, sent == TokenStore.load() {
             AuthManager.shared.handleSessionExpired()
         }
         return result
