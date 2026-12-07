@@ -7,7 +7,7 @@ struct MainTabView: View {
     @State private var mapDragOffset: CGFloat = -UIScreen.main.bounds.width
     @State private var isProximitySheetPresented: Bool = false
     
-    private var net = NetworkManager.shared
+    private let net = NetworkManager.shared
     
     var body: some View {
         GeometryReader { geo in

@@ -1064,7 +1064,7 @@ struct ExploreAllPlacesSheet: View {
     var onCreateOutingForSpot: ((ExploreSpotDTO) -> Void)? = nil
     
     @Environment(\.dismiss) private var dismiss
-    private var net = NetworkManager.shared
+    private let net = NetworkManager.shared
     
     @State private var searchText: String = ""
     @State private var selectedCategory: ExploreCategoryFilter = .all
@@ -1360,7 +1360,7 @@ struct FriendCircleMemoryDetailSheet: View {
     var onOpenMapToPlace: ((SharedPlaceItemDTO) -> Void)? = nil
     
     @Environment(\.dismiss) private var dismiss
-    private var net = NetworkManager.shared
+    private let net = NetworkManager.shared
     
     @State private var memoryPlaces: SharedMemoryPlacesDTO? = nil
     @State private var isLoading = true

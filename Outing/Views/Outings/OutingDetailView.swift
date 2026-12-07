@@ -2252,7 +2252,7 @@ struct OutingReferenceMapSnippetView: View {
 struct InviteFriendsToOutingSheet: View {
     let outing: OutingDTO
     @Environment(\.dismiss) private var dismiss
-    private var net = NetworkManager.shared
+    private let net = NetworkManager.shared
     @State private var invitedUserIds: Set<String> = []
     @State private var invitedCrewIds: Set<String> = []
     
@@ -2424,7 +2424,7 @@ struct SharePlaceModalView: View {
     var onFinished: () -> Void
     
     @Environment(\.dismiss) private var dismiss
-    private var net = NetworkManager.shared
+    private let net = NetworkManager.shared
     
     @State private var selectedOutingId: String = ""
     @State private var isExtracting = true

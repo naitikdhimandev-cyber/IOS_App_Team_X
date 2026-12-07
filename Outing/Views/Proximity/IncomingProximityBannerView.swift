@@ -4,7 +4,7 @@ struct IncomingProximityBannerView: View {
     let proximity: ProximityEventDTO
     let onDismiss: () -> Void
     
-    private var net = NetworkManager.shared
+    private let net = NetworkManager.shared
     @State private var isResponding = false
     @State private var dragOffsetY: CGFloat = 0
     @State private var autoDismissTask: Task<Void, Never>?
