@@ -1774,8 +1774,9 @@ final class NetworkManager {
     }
     
     // MARK: - Add Real Card to Database (with on-device Link Metadata)
-    func addCard(outingId: String, name: String, category: String, timing: String, locationDescription: String = "Location / Link", linkUrl: String? = nil, linkTitle: String? = nil, linkImageUrl: String? = nil) async {
-        guard let url = URL(string: "\(baseURLString)/api/outings/\(outingId)/cards") else { return }
+    @discardableResult
+    func addCard(outingId: String, name: String, category: String, timing: String, locationDescription: String = "Location / Link", linkUrl: String? = nil, linkTitle: String? = nil, linkImageUrl: String? = nil) async -> Bool {
+        guard let url = URL(string: "\(baseURLString)/api/outings/\(outingId)/cards") else { return false }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -1804,11 +1805,13 @@ final class NetworkManager {
                             OutingDiskCache.shared.save(self.outings, forKey: "outings")
                         }
                     }
+                    return true
                 }
             }
         } catch {
             print("Add card error: \(error)")
         }
+        return false
     }
     
     // MARK: - Lock Card with Member Consensus ("Swipe to Lock")
