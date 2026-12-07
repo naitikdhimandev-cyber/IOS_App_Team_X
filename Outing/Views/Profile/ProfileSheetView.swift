@@ -58,7 +58,7 @@ struct ProfileSheetView: View {
                             HStack(spacing: 4) {
                                 Image(systemName: "mappin")
                                     .font(.caption2)
-                                Text(user?.city ?? "San Francisco, CA")
+                                Text((user?.city.isEmpty ?? true) ? "Add your city" : (user?.city ?? ""))
                                     .font(.caption)
                             }
                             .foregroundColor(OutingTheme.secondaryText)
@@ -191,7 +191,7 @@ struct ProfileSheetView: View {
                                     Text(friend.full_name)
                                         .font(.subheadline.bold())
                                         .foregroundColor(OutingTheme.primaryText)
-                                    Text("@\(friend.username) • \(friend.city)")
+                                    Text(friend.city.isEmpty ? "@\(friend.username)" : "@\(friend.username) • \(friend.city)")
                                         .font(.caption2)
                                         .foregroundColor(OutingTheme.secondaryText)
                                 }

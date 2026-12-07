@@ -48,7 +48,7 @@ struct UserAccount: Codable, Identifiable {
         self.username = try container.decode(String.self, forKey: .username)
         self.email = try container.decode(String.self, forKey: .email)
         self.fullName = (try? container.decode(String.self, forKey: .fullName)) ?? self.username
-        self.city = (try? container.decode(String.self, forKey: .city)) ?? "Dehradun, India"
+        self.city = (try? container.decode(String.self, forKey: .city)) ?? ""
         self.phoneNumber = try? container.decodeIfPresent(String.self, forKey: .phoneNumber)
         self.avatarColor = (try? container.decode(String.self, forKey: .avatarColor)) ?? "FA724C"
         self.bio = try? container.decodeIfPresent(String.self, forKey: .bio)
@@ -186,7 +186,7 @@ final class AuthManager {
         email: String,
         otpCode: String,
         otpToken: String,
-        city: String = "Dehradun, India"
+        city: String = ""
     ) async throws {
         let serverURL = NetworkManager.shared.baseURLString
         guard let url = URL(string: "\(serverURL)/api/auth/register") else { throw URLError(.badURL) }
@@ -273,7 +273,7 @@ final class AuthManager {
                 username: userDict["username"] as? String ?? "",
                 email: userDict["email"] as? String ?? "",
                 fullName: userDict["full_name"] as? String ?? "",
-                city: userDict["city"] as? String ?? "Dehradun, India",
+                city: userDict["city"] as? String ?? "",
                 phoneNumber: userDict["phone_number"] as? String,
                 avatarColor: userDict["avatar_color"] as? String ?? "FA724C",
                 bio: userDict["bio"] as? String ?? "Ready to wander!",
@@ -292,7 +292,7 @@ final class AuthManager {
     }
     
     // MARK: - Register Real Account on Server
-    func register(fullName: String, phoneNumber: String, username: String, password: String, email: String? = nil, city: String = "Dehradun, India") async throws {
+    func register(fullName: String, phoneNumber: String, username: String, password: String, email: String? = nil, city: String = "") async throws {
         let serverURL = NetworkManager.shared.baseURLString
         guard let url = URL(string: "\(serverURL)/api/auth/register") else {
             throw URLError(.badURL)
@@ -377,7 +377,7 @@ final class AuthManager {
             username: userDict["username"] as? String ?? "apple_user",
             email: userDict["email"] as? String ?? "",
             fullName: userDict["full_name"] as? String ?? (fullName ?? "Apple Explorer"),
-            city: userDict["city"] as? String ?? "Dehradun, India",
+            city: userDict["city"] as? String ?? "",
             avatarColor: userDict["avatar_color"] as? String ?? "FA724C"
         )
         await MainActor.run {

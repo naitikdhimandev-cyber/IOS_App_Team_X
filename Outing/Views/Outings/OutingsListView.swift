@@ -231,7 +231,7 @@ struct OutingsListView: View {
                             id: place.id,
                             name: place.name,
                             category: place.category,
-                            rating: place.rating ?? 4.8,
+                            rating: place.rating ?? 0,
                             icon: "mappin.circle.fill",
                             image_url: place.image_url,
                             gradient_start: "#FF6542",
@@ -1435,9 +1435,9 @@ struct FriendCircleMemoryDetailSheet: View {
         await MainActor.run {
             let matchedOuting = net.outings.first(where: { $0.id == memory.outing_id })
             let title = matchedOuting?.title ?? "Friend's Outing"
-            let venue = matchedOuting?.venue_name.isEmpty == false ? matchedOuting!.venue_name : "Dehradun"
+            let venue = matchedOuting?.venue_name.isEmpty == false ? matchedOuting!.venue_name : "Shared place"
             let cat = matchedOuting?.venue_category ?? "Hangout"
-            let addr = matchedOuting?.venue_address ?? "Dehradun"
+            let addr = matchedOuting?.venue_address ?? ""
             let date = matchedOuting?.event_date ?? memory.created_at
             
             var places: [SharedPlaceItemDTO] = []
@@ -1841,7 +1841,7 @@ struct SharedPlaceCardView: View {
                     }
                 }
                 
-                Text(place.location_description.isEmpty ? "Dehradun" : place.location_description)
+                Text(place.location_description)
                     .font(.caption2)
                     .foregroundColor(OutingTheme.secondaryText)
                     .lineLimit(1)
