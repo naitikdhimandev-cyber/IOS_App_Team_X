@@ -560,7 +560,7 @@ struct SettingsView: View {
                         Image(systemName: "mappin.circle.fill")
                             .font(.caption2)
                             .foregroundColor(OutingTheme.secondaryText)
-                        Text(user?.city ?? "Dehradun, India")
+                        Text((user?.city.isEmpty ?? true) ? "Add your city" : (user?.city ?? ""))
                             .font(.caption)
                             .foregroundColor(OutingTheme.secondaryText)
                     }

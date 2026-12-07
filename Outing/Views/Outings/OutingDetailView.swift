@@ -791,6 +791,7 @@ struct OutingDetailView: View {
                                         
                                         Spacer()
                                         
+                                        if card.rating > 0 {
                                         HStack(spacing: 3) {
                                             Image(systemName: "star.fill")
                                                 .font(.caption2)
@@ -798,6 +799,7 @@ struct OutingDetailView: View {
                                             Text(String(format: "%.1f", card.rating))
                                                 .font(.caption.bold())
                                                 .foregroundColor(OutingTheme.primaryText)
+                                        }
                                         }
                                     }
                                     
@@ -1349,6 +1351,7 @@ struct OutingDetailView: View {
             }
             
             HStack(spacing: 14) {
+                if card.rating > 0 {
                 HStack(spacing: 3) {
                     Image(systemName: "star.fill")
                         .font(.caption2)
@@ -1356,6 +1359,7 @@ struct OutingDetailView: View {
                     Text(String(format: "%.1f", card.rating))
                         .font(.caption.bold())
                         .foregroundColor(OutingTheme.primaryText)
+                }
                 }
                 Text("•")
                     .foregroundColor(OutingTheme.secondaryText)
@@ -1628,6 +1632,7 @@ struct OutingDetailView: View {
                                         
                                         Spacer()
                                         
+                                        if place.rating > 0 {
                                         HStack(spacing: 3) {
                                             Image(systemName: "star.fill")
                                                 .font(.caption2)
@@ -1635,6 +1640,7 @@ struct OutingDetailView: View {
                                             Text(String(format: "%.1f", place.rating))
                                                 .font(.caption.bold())
                                                 .foregroundColor(OutingTheme.primaryText)
+                                        }
                                         }
                                     }
                                     
@@ -2500,6 +2506,7 @@ struct SharePlaceModalView: View {
                                     
                                     Spacer()
                                     
+                                    if place.rating > 0 {
                                     HStack(spacing: 3) {
                                         Image(systemName: "star.fill")
                                             .font(.caption2)
@@ -2507,6 +2514,7 @@ struct SharePlaceModalView: View {
                                         Text(String(format: "%.1f", place.rating))
                                             .font(.caption.bold())
                                             .foregroundColor(OutingTheme.primaryText)
+                                    }
                                     }
                                 }
                                 
