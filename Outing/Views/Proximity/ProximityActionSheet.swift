@@ -104,7 +104,7 @@ struct WaterRippleRingsView: View {
 
 struct ProximityActionSheet: View {
     @Environment(\.dismiss) private var dismiss
-    private var net = NetworkManager.shared
+    private let net = NetworkManager.shared
     
     enum ProximityMode {
         case selectMode

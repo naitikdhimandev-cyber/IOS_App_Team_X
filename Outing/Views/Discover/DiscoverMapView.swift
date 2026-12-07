@@ -90,7 +90,7 @@ struct DiscoverMapView: View {
     
     @AppStorage("isGhostModeEnabled") private var isGhostModeEnabled = false
     @StateObject private var locationManager = LocationManager.shared
-    private var net = NetworkManager.shared
+    private let net = NetworkManager.shared
     
     @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
     

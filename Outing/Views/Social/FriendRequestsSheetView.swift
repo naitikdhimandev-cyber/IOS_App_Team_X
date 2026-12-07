@@ -2,7 +2,7 @@ import SwiftUI
 
 struct FriendRequestsSheetView: View {
     @Environment(\.dismiss) private var dismiss
-    private var net = NetworkManager.shared
+    private let net = NetworkManager.shared
     
     @State private var respondingIds: Set<String> = []
     @State private var respondingAction: [String: String] = [:]
@@ -340,7 +340,7 @@ struct FriendRequestsSheetView: View {
 // MARK: - Add Friend by Username Sheet
 struct AddFriendByUsernameSheet: View {
     @Environment(\.dismiss) private var dismiss
-    private var net = NetworkManager.shared
+    private let net = NetworkManager.shared
     
     @State private var searchText: String = ""
     @State private var isSending: Bool = false
