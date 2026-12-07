@@ -301,7 +301,7 @@ struct AddFriendsDiscoverySheet: View {
     @State private var selectedFriendIds: Set<String> = []
     @State private var isSubmitting: Bool = false
     
-    private var net = NetworkManager.shared
+    private let net = NetworkManager.shared
     
     var currentUserId: String? {
         AuthManager.shared.currentUser?.id
