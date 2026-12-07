@@ -90,7 +90,7 @@ struct DiscoverMapView: View {
     
     @AppStorage("isGhostModeEnabled") private var isGhostModeEnabled = false
     @StateObject private var locationManager = LocationManager.shared
-    private var net = NetworkManager.shared
+    private let net = NetworkManager.shared
     
     @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
     
@@ -972,7 +972,7 @@ struct DiscoverMapView: View {
 struct AddSpotToOutingSheet: View {
     let spot: ExploreSpotDTO
     @Environment(\.dismiss) private var dismiss
-    @State private var net = NetworkManager.shared
+    @State private let net = NetworkManager.shared
     @State private var isAdding = false
     @State private var addedToOutingId: String? = nil
     @State private var showCreateNew = false

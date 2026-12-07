@@ -5,7 +5,7 @@ struct CrewDetailView: View {
     let crewId: String
     
     @Environment(\.dismiss) private var dismiss
-    @State private var net = NetworkManager.shared
+    @State private let net = NetworkManager.shared
     @State private var showingAddMemberSheet = false
     @State private var showingEditCrewSheet = false
     @State private var showingPlanOutingSheet = false
