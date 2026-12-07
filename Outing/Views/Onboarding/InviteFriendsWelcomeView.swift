@@ -516,7 +516,7 @@ struct AddFriendsDiscoverySheet: View {
                         }
                     }
                     
-                    Text("@\(friend.username) • \(friend.city)")
+                    Text(friend.city.isEmpty ? "@\(friend.username)" : "@\(friend.username) • \(friend.city)")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
