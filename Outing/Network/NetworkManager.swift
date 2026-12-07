@@ -302,6 +302,37 @@ struct FriendLocationDTO: Codable, Identifiable {
     }
 }
 
+/// Decodes one array element and yields nil (instead of failing the whole array) when that element is malformed.
+struct LossyDecodable<T: Decodable>: Decodable {
+    let value: T?
+    init(from decoder: Decoder) throws {
+        value = try? T(from: decoder)
+    }
+}
+
+// A single missing/null field in one row must not make the whole friend list fail to load (all pins vanish).
+extension FriendLocationDTO {
+    private enum LooseKeys: String, CodingKey {
+        case user_id, name, latitude, longitude, status_text, eta_minutes, distance_km, is_at_venue
+        case updated_at, avatar_color, profile_image_base64
+    }
+    
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: LooseKeys.self)
+        self.user_id = try c.decodeIfPresent(String.self, forKey: .user_id)
+        self.name = try c.decodeIfPresent(String.self, forKey: .name) ?? "Friend"
+        self.latitude = try c.decode(Double.self, forKey: .latitude)
+        self.longitude = try c.decode(Double.self, forKey: .longitude)
+        self.status_text = try c.decodeIfPresent(String.self, forKey: .status_text) ?? "Active on Outing"
+        self.eta_minutes = try c.decodeIfPresent(Int.self, forKey: .eta_minutes) ?? 0
+        self.distance_km = try c.decodeIfPresent(Double.self, forKey: .distance_km) ?? 0.0
+        self.is_at_venue = try c.decodeIfPresent(Int.self, forKey: .is_at_venue) ?? 0
+        self.updated_at = try c.decodeIfPresent(String.self, forKey: .updated_at)
+        self.avatar_color = try c.decodeIfPresent(String.self, forKey: .avatar_color)
+        self.profile_image_base64 = try c.decodeIfPresent(String.self, forKey: .profile_image_base64)
+    }
+}
+
 // MARK: - Proximity Proximity Event DTO
 struct ProximityEventDTO: Codable, Identifiable {
     let id: String
@@ -999,7 +1030,8 @@ final class NetworkManager {
         do {
             let (data, response) = try await urlSession.data(from: url)
             if let http = response as? HTTPURLResponse, http.statusCode == 200 {
-                let decoded = try JSONDecoder().decode([FriendLocationDTO].self, from: data)
+                let rows = try JSONDecoder().decode([LossyDecodable<FriendLocationDTO>].self, from: data)
+                let decoded = rows.compactMap { $0.value }
                 await MainActor.run {
                     self.friendLocations = decoded
                     OutingDiskCache.shared.save(decoded, forKey: "friends")
@@ -2169,21 +2201,29 @@ final class NetworkManager {
         let isGhost = UserDefaults.standard.bool(forKey: "isGhostModeEnabled")
         let nowISO = ISO8601DateFormatter().string(from: Date())
         
-        let optimisticLoc = FriendLocationDTO(
-            user_id: userId,
-            name: name,
-            latitude: latitude ?? 30.3165,
-            longitude: longitude ?? 78.0322,
-            status_text: statusText,
-            eta_minutes: etaMinutes,
-            distance_km: distanceKm ?? 0.0,
-            is_at_venue: isAtVenue ? 1 : 0,
-            updated_at: nowISO,
-            avatar_color: AuthManager.shared.currentUser?.avatarColor,
-            profile_image_base64: AuthManager.shared.currentUser?.profileImageBase64
-        )
+        // Optimistic local update uses only REAL coordinates: the ones just measured, or the last known ones.
+        // Without either, nothing is invented (the server also stores nothing until a real GPS fix arrives).
         await MainActor.run {
-            if let idx = self.friendLocations.firstIndex(where: { $0.id == optimisticLoc.id }) {
+            let existingIdx = self.friendLocations.firstIndex(where: { $0.user_id == userId })
+            let lat = latitude ?? existingIdx.map { self.friendLocations[$0].latitude }
+            let lon = longitude ?? existingIdx.map { self.friendLocations[$0].longitude }
+            guard let lat = lat, let lon = lon else { return }
+            // A status-only change keeps the old timestamp; only a real GPS fix refreshes it.
+            let stamp = (latitude != nil && longitude != nil) ? nowISO : existingIdx.flatMap { self.friendLocations[$0].updated_at }
+            let optimisticLoc = FriendLocationDTO(
+                user_id: userId,
+                name: name,
+                latitude: lat,
+                longitude: lon,
+                status_text: statusText,
+                eta_minutes: etaMinutes,
+                distance_km: distanceKm ?? 0.0,
+                is_at_venue: isAtVenue ? 1 : 0,
+                updated_at: stamp,
+                avatar_color: AuthManager.shared.currentUser?.avatarColor,
+                profile_image_base64: AuthManager.shared.currentUser?.profileImageBase64
+            )
+            if let idx = existingIdx {
                 self.friendLocations[idx] = optimisticLoc
             } else {
                 self.friendLocations.append(optimisticLoc)

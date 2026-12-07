@@ -9,6 +9,12 @@ struct MainTabView: View {
     
     private let net = NetworkManager.shared
     
+    init() {
+        // Start the location engine at launch (no prompt: it only runs if permission was already granted),
+        // so friends see a fresh position even when the map screen was never opened.
+        _ = LocationManager.shared
+    }
+    
     var body: some View {
         GeometryReader { geo in
             let screenWidth = geo.size.width
