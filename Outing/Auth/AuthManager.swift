@@ -282,7 +282,7 @@ final class AuthManager {
             await MainActor.run {
                 UserDefaults.standard.set(true, forKey: "hasSeenInviteFriendsScreen")
                 TokenStore.save(accessToken)
-                self.saveSession(user: user)
+                self.saveSession(user: user, isSignIn: true)
             }
         } else {
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -336,7 +336,7 @@ final class AuthManager {
                 await MainActor.run {
                     UserDefaults.standard.set(false, forKey: "hasSeenInviteFriendsScreen")
                     TokenStore.save(accessToken)
-                    self.saveSession(user: user)
+                    self.saveSession(user: user, isSignIn: true)
                 }
             } else {
                 throw NSError(domain: "Auth", code: -1, userInfo: [NSLocalizedDescriptionKey: "Registration succeeded but user profile was malformed."])
@@ -383,7 +383,7 @@ final class AuthManager {
         await MainActor.run {
             UserDefaults.standard.set(true, forKey: "hasSeenInviteFriendsScreen")
             TokenStore.save(accessToken)
-            self.saveSession(user: user)
+            self.saveSession(user: user, isSignIn: true)
         }
     }
     
@@ -433,6 +433,8 @@ final class AuthManager {
         UserDefaults.standard.removeObject(forKey: "has_completed_onboarding")
         UserDefaults.standard.set(true, forKey: "hasSeenInviteFriendsScreen")
         UserDefaults.standard.removeObject(forKey: "viewed_moment_ids_csv")
+        UserDefaults.standard.removeObject(forKey: "custom_memories_header_base64")
+        UserDefaults.standard.removeObject(forKey: "isGhostModeEnabled")
         NetworkManager.shared.resetLocalState()
     }
     
@@ -447,9 +449,17 @@ final class AuthManager {
         }
         do {
             let (_, response) = try await authSession.data(for: request)
-            if let http = response as? HTTPURLResponse, http.statusCode == 404 || http.statusCode == 401 {
-                await MainActor.run {
-                    self.logout()
+            if let http = response as? HTTPURLResponse {
+                if http.statusCode == 401 {
+                    await MainActor.run { self.logout() }
+                } else if http.statusCode == 404 {
+                    // A server copy that has not loaded a brand-new account yet also answers 404.
+                    // Wait and ask again before treating the account as gone.
+                    try? await Task.sleep(nanoseconds: 4_000_000_000)
+                    if let (_, second) = try? await authSession.data(for: request),
+                       let http2 = second as? HTTPURLResponse, http2.statusCode == 404 {
+                        await MainActor.run { self.logout() }
+                    }
                 }
             }
         } catch {
@@ -467,16 +477,21 @@ final class AuthManager {
         saveSession(user: user)
     }
     
-    private func saveSession(user: UserAccount) {
+    private func saveSession(user: UserAccount, isSignIn: Bool = false) {
         self.currentUser = user
         self.hasCompletedOnboarding = true
         if let encoded = try? JSONEncoder().encode(user) {
             UserDefaults.standard.set(encoded, forKey: userDefaultsKey)
         }
         Task {
-            await NetworkManager.shared.fetchOutings()
-            await NetworkManager.shared.fetchFriends()
-            await NetworkManager.shared.fetchPendingFriendRequests()
+            if isSignIn {
+                // Fresh sign-in: load everything for this account (also resets the sync version).
+                await NetworkManager.shared.refreshAll()
+            } else {
+                await NetworkManager.shared.fetchOutings()
+                await NetworkManager.shared.fetchFriends()
+                await NetworkManager.shared.fetchPendingFriendRequests()
+            }
         }
     }
 }
