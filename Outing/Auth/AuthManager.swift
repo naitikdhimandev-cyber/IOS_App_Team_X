@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import Security
 
 struct UserAccount: Codable, Identifiable {
     let id: String
@@ -55,6 +56,40 @@ struct UserAccount: Codable, Identifiable {
     }
 }
 
+// MARK: - Access token storage (Keychain, never UserDefaults)
+enum TokenStore {
+    private static let service = "com.naitikdhiman.outingapp.auth"
+    private static let account = "access_token"
+
+    private static var baseQuery: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: account]
+    }
+
+    static func save(_ token: String) {
+        SecItemDelete(baseQuery as CFDictionary)
+        var item = baseQuery
+        item[kSecValueData as String] = Data(token.utf8)
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(item as CFDictionary, nil)
+    }
+
+    static func load() -> String? {
+        var query = baseQuery
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: AnyObject?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func clear() {
+        SecItemDelete(baseQuery as CFDictionary)
+    }
+}
+
 @Observable
 final class AuthManager {
     static let shared = AuthManager()
@@ -83,7 +118,12 @@ final class AuthManager {
         // Load persisted user session on startup
         if let data = UserDefaults.standard.data(forKey: userDefaultsKey),
            let user = try? JSONDecoder().decode(UserAccount.self, from: data) {
-            self.currentUser = user
+            if TokenStore.load() != nil {
+                self.currentUser = user
+            } else {
+                // Session saved by an older app version (no access token): require a fresh sign-in.
+                UserDefaults.standard.removeObject(forKey: userDefaultsKey)
+            }
         }
     }
     
@@ -226,7 +266,8 @@ final class AuthManager {
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         if http.statusCode == 200,
            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let userDict = json["user"] as? [String: Any] {
+           let userDict = json["user"] as? [String: Any],
+           let accessToken = json["token"] as? String {
             let user = UserAccount(
                 id: userDict["id"] as? String ?? UUID().uuidString,
                 username: userDict["username"] as? String ?? "",
@@ -240,6 +281,7 @@ final class AuthManager {
             )
             await MainActor.run {
                 UserDefaults.standard.set(true, forKey: "hasSeenInviteFriendsScreen")
+                TokenStore.save(accessToken)
                 self.saveSession(user: user)
             }
         } else {
@@ -280,7 +322,8 @@ final class AuthManager {
         
         if httpResponse.statusCode == 200 {
             if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let userDict = json["user"] as? [String: Any] {
+               let userDict = json["user"] as? [String: Any],
+               let accessToken = json["token"] as? String {
                 let user = UserAccount(
                     id: userDict["id"] as? String ?? UUID().uuidString,
                     username: userDict["username"] as? String ?? username,
@@ -292,6 +335,7 @@ final class AuthManager {
                 )
                 await MainActor.run {
                     UserDefaults.standard.set(false, forKey: "hasSeenInviteFriendsScreen")
+                    TokenStore.save(accessToken)
                     self.saveSession(user: user)
                 }
             } else {
@@ -304,122 +348,42 @@ final class AuthManager {
         }
     }
     
-    // MARK: - Login to Real Account on Server
-    func login(usernameOrEmail: String, password: String) async throws {
+    // MARK: - Real Sign in with Apple (server verifies Apple's signed identity token)
+    func loginWithApple(identityToken: String, fullName: String?) async throws {
         let serverURL = NetworkManager.shared.baseURLString
-        guard let url = URL(string: "\(serverURL)/api/auth/login") else {
-            throw URLError(.badURL)
-        }
-        
+        guard let url = URL(string: "\(serverURL)/api/auth/apple") else { throw URLError(.badURL) }
+
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        
-        let body: [String: Any] = [
-            "username_or_email": usernameOrEmail.trimmingCharacters(in: .whitespaces).lowercased(),
-            "password": password
-        ]
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await authSession.data(for: request)
-        } catch {
-            throw NSError(domain: "Auth", code: -1, userInfo: [
-                NSLocalizedDescriptionKey: "Cannot connect to server at \(serverURL). Please verify the server is running or check Server Settings."
-            ])
-        }
-        
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw URLError(.badServerResponse)
-        }
-        
-        if httpResponse.statusCode == 200 {
-            if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let userDict = json["user"] as? [String: Any] {
-                let user = UserAccount(
-                    id: userDict["id"] as? String ?? UUID().uuidString,
-                    username: userDict["username"] as? String ?? usernameOrEmail,
-                    email: userDict["email"] as? String ?? "",
-                    fullName: userDict["full_name"] as? String ?? usernameOrEmail,
-                    city: userDict["city"] as? String ?? "Dehradun, India",
-                    phoneNumber: userDict["phone_number"] as? String,
-                    avatarColor: userDict["avatar_color"] as? String ?? "FA724C",
-                    bio: userDict["bio"] as? String ?? "Ready to wander!",
-                    profileImageBase64: userDict["profile_image_base64"] as? String
-                )
-                await MainActor.run {
-                    UserDefaults.standard.set(true, forKey: "hasSeenInviteFriendsScreen")
-                    self.saveSession(user: user)
-                }
-            } else {
-                throw NSError(domain: "Auth", code: -1, userInfo: [NSLocalizedDescriptionKey: "Sign in succeeded but user data was incomplete."])
-            }
-        } else {
-            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            let message = json?["detail"] as? String ?? "Invalid credentials. Please check your username and password."
-            throw NSError(domain: "Auth", code: httpResponse.statusCode, userInfo: [NSLocalizedDescriptionKey: message])
-        }
-    }
-    
-    // MARK: - Real Sign in with Apple (with instant offline fallback)
-    func loginWithApple(appleId: String, email: String?, fullName: String?) async throws {
-        let serverURL = NetworkManager.shared.baseURLString
-        guard let url = URL(string: "\(serverURL)/api/auth/apple") else {
-            let fallbackUser = UserAccount(
-                id: "apple_user_\(UUID().uuidString.prefix(6))",
-                username: "apple_explorer",
-                email: email ?? "apple_user@icloud.com",
-                fullName: fullName ?? "Apple Explorer",
-                city: "Dehradun, India"
-            )
-            await MainActor.run { self.saveSession(user: fallbackUser) }
-            return
-        }
-        
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        
-        var body: [String: Any] = ["apple_id": appleId]
-        if let email = email, !email.isEmpty { body["email"] = email }
+
+        var body: [String: Any] = ["identity_token": identityToken]
         if let fullName = fullName, !fullName.isEmpty { body["full_name"] = fullName }
-        
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        
-        do {
-            let (data, response) = try await authSession.data(for: request)
-            if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200,
-               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let userDict = json["user"] as? [String: Any] {
-                let user = UserAccount(
-                    id: userDict["id"] as? String ?? UUID().uuidString,
-                    username: userDict["username"] as? String ?? "apple_user",
-                    email: userDict["email"] as? String ?? (email ?? ""),
-                    fullName: userDict["full_name"] as? String ?? (fullName ?? "Apple Explorer"),
-                    city: userDict["city"] as? String ?? "Dehradun, India",
-                    avatarColor: userDict["avatar_color"] as? String ?? "FA724C"
-                )
-                await MainActor.run {
-                    UserDefaults.standard.set(true, forKey: "hasSeenInviteFriendsScreen")
-                    self.saveSession(user: user)
-                }
-                return
-            }
-        } catch {
-            // Instant offline fallback so the app NEVER freezes when offline/on physical iPhone
-            let fallbackUser = UserAccount(
-                id: "apple_user_\(UUID().uuidString.prefix(6))",
-                username: "apple_explorer",
-                email: email ?? "apple_user@icloud.com",
-                fullName: fullName ?? "Apple Explorer",
-                city: "Dehradun, India"
-            )
-            await MainActor.run {
-                UserDefaults.standard.set(true, forKey: "hasSeenInviteFriendsScreen")
-                self.saveSession(user: fallbackUser)
-            }
+
+        let (data, response) = try await authSession.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        guard http.statusCode == 200,
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let userDict = json["user"] as? [String: Any],
+              let accessToken = json["token"] as? String else {
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let msg = json?["detail"] as? String ?? "Apple sign-in failed. Please try again."
+            throw NSError(domain: "Auth", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: msg])
+        }
+
+        let user = UserAccount(
+            id: userDict["id"] as? String ?? UUID().uuidString,
+            username: userDict["username"] as? String ?? "apple_user",
+            email: userDict["email"] as? String ?? "",
+            fullName: userDict["full_name"] as? String ?? (fullName ?? "Apple Explorer"),
+            city: userDict["city"] as? String ?? "Dehradun, India",
+            avatarColor: userDict["avatar_color"] as? String ?? "FA724C"
+        )
+        await MainActor.run {
+            UserDefaults.standard.set(true, forKey: "hasSeenInviteFriendsScreen")
+            TokenStore.save(accessToken)
+            self.saveSession(user: user)
         }
     }
     
@@ -461,6 +425,7 @@ final class AuthManager {
     
     // MARK: - Logout
     func logout() {
+        TokenStore.clear()
         self.currentUser = nil
         UserDefaults.standard.removeObject(forKey: userDefaultsKey)
         UserDefaults.standard.removeObject(forKey: "has_completed_onboarding")
@@ -474,9 +439,13 @@ final class AuthManager {
         guard let current = currentUser else { return }
         let serverURL = NetworkManager.shared.baseURLString
         guard let url = URL(string: "\(serverURL)/api/users/\(current.id)") else { return }
+        var request = URLRequest(url: url)
+        if let token = TokenStore.load() {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
         do {
-            let (_, response) = try await authSession.data(from: url)
-            if let http = response as? HTTPURLResponse, http.statusCode == 404 {
+            let (_, response) = try await authSession.data(for: request)
+            if let http = response as? HTTPURLResponse, http.statusCode == 404 || http.statusCode == 401 {
                 await MainActor.run {
                     self.logout()
                 }
@@ -484,6 +453,12 @@ final class AuthManager {
         } catch {
             // Ignore temporary network errors
         }
+    }
+
+    /// Called when the server rejects our access token (expired / revoked / missing).
+    func handleSessionExpired() {
+        guard currentUser != nil else { return }
+        DispatchQueue.main.async { self.logout() }
     }
     
     func saveOfflineSession(user: UserAccount) {
