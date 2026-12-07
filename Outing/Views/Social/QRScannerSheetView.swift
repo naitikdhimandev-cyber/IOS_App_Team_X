@@ -3,7 +3,7 @@ import AVFoundation
 
 struct QRScannerSheetView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var net = NetworkManager.shared
+    @State private let net = NetworkManager.shared
     
     // Bottom Switcher Mode: 0 = Camera, 1 = Username
     @State private var selectedTab: Int = 0

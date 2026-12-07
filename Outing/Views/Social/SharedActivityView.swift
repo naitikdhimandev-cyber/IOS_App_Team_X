@@ -5,7 +5,7 @@ struct SharedActivityView: View {
     let friendName: String
     let friendUsername: String
     
-    @State private var net = NetworkManager.shared
+    @State private let net = NetworkManager.shared
     @State private var showingCreateOuting = false
     
     var currentUser: UserAccount? {

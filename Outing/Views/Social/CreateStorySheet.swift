@@ -3,7 +3,7 @@ import PhotosUI
 
 struct CreateStorySheet: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var net = NetworkManager.shared
+    @State private let net = NetworkManager.shared
     
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
     @State private var selectedUIImage: UIImage? = nil

@@ -5,7 +5,7 @@ import UserNotifications
 
 // MARK: - Production-Ready, Feature-Rich Settings Screen
 struct SettingsView: View {
-    @State private var net = NetworkManager.shared
+    @State private let net = NetworkManager.shared
     @State private var auth = AuthManager.shared
     
     // Privacy & Map Toggles

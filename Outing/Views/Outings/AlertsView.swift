@@ -4,7 +4,7 @@ import MapKit
 // MARK: - Alerts Main View (Image 2)
 struct AlertsView: View {
     @Environment(\.dismiss) private var dismiss
-    private var net = NetworkManager.shared
+    private let net = NetworkManager.shared
     
     @State private var selectedInviteOuting: OutingDTO? = nil
     @State private var navigatedOutingId: String? = nil
