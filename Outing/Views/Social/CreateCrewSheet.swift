@@ -3,7 +3,7 @@ import PhotosUI
 
 struct CreateCrewSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @State private let net = NetworkManager.shared
+    @State private var net = NetworkManager.shared
     
     @State private var crewName = ""
     @State private var crewMotto = "Official Squad"

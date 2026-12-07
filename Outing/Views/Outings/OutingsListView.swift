@@ -82,7 +82,7 @@ struct OutingsListView: View {
     var onOpenMapToSpot: ((ExploreSpotDTO) -> Void)? = nil
     var onSwitchToMemories: (() -> Void)? = nil
     
-    @State private let net = NetworkManager.shared
+    @State private var net = NetworkManager.shared
     @State private var showingCreateSheet = false
     @State private var showingAllOutingsSheet = false
     @State private var showingExploreAllSheet = false
@@ -952,7 +952,7 @@ struct UserAvatarBubble: View {
 // Modal view for "View All" outings with filters
 struct AllOutingsModalView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private let net = NetworkManager.shared
+    @State private var net = NetworkManager.shared
     @State private var selectedFilter: OutingFilter = .all
     
     private var currentUserId: String? {
