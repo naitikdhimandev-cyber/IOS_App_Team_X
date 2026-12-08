@@ -10,6 +10,18 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
     @Published var userLocation: CLLocation? = nil
     @Published var authorizationStatus: CLAuthorizationStatus = .notDetermined
     
+    /// True when iOS will not give us a position (user chose "Never"/"Don't Allow", or Location Services are off).
+    var permissionDenied: Bool {
+        authorizationStatus == .denied || authorizationStatus == .restricted
+    }
+    
+    /// Opens this app's page in the iPhone Settings app (the only place a denied permission can be changed).
+    static func openAppSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(url)
+        }
+    }
+    
     private var lastBroadcastLocation: CLLocation? = nil
     private var lastBroadcastTime: Date = .distantPast
     private var heartbeat: Timer? = nil
@@ -34,14 +46,17 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
         syncLocationToServer(loc)
     }
     
-    /// Ignore invalid or very imprecise fixes (negative accuracy = invalid; > 150 m is too rough for a map pin).
+    /// Ignore invalid or very imprecise fixes (negative accuracy = invalid; > 300 m is too rough for a map pin).
     private func isUsable(_ loc: CLLocation) -> Bool {
-        loc.horizontalAccuracy >= 0 && loc.horizontalAccuracy <= 150
+        loc.horizontalAccuracy >= 0 && loc.horizontalAccuracy <= 300
             && abs(loc.timestamp.timeIntervalSinceNow) < 60
     }
     
     func requestPermission() {
-        manager.requestWhenInUseAuthorization()
+        if manager.authorizationStatus == .notDetermined {
+            manager.requestWhenInUseAuthorization()
+        }
+        authorizationStatus = manager.authorizationStatus
         manager.startUpdatingLocation()
     }
     
@@ -155,10 +170,10 @@ struct DiscoverMapView: View {
             ZStack(alignment: .bottom) {
                 // Interactive Real Map
                 Map(position: $position) {
-                    UserAnnotation()
+                    UserAnnotation { ownLocationPin }
                     
-                    // Friend Pins
-                    if !isGhostModeEnabled && (selectedFilter == .all || selectedFilter == .friends) {
+                    // Friend Pins (ghost mode hides YOU from others; it must not hide your friends from you)
+                    if selectedFilter == .all || selectedFilter == .friends {
                         ForEach(liveFriends) { friend in
                             Annotation(friend.name, coordinate: CLLocationCoordinate2D(latitude: friend.latitude, longitude: friend.longitude)) {
                                 friendAnnotationPin(friend)
@@ -230,8 +245,6 @@ struct DiscoverMapView: View {
                 locationManager.requestPermission()
                 if let spot = focusedSpot {
                     selectAndFocusSpot(spot)
-                } else {
-                    resolveDestinationCoord()
                 }
             }
             .onReceive(locationManager.$userLocation) { newLoc in
@@ -250,10 +263,14 @@ struct DiscoverMapView: View {
                     calculateRouteToSpot(spot: spot, userLoc: userLoc.coordinate)
                 }
             }
+            .task(id: activeOuting?.id) {
+                // The live-outing flag needs the venue's REAL coordinates (looked up from its name and address).
+                await resolveDestinationCoord()
+                calculateActiveMemberRealRoutes()
+            }
             .task {
                 await NetworkManager.shared.fetchFriendLocations()
                 await NetworkManager.shared.fetchExploreSpots()
-                calculateActiveMemberRealRoutes()
                 
                 // Continuous background location refresh loop while map is visible
                 while !Task.isCancelled {
@@ -398,6 +415,82 @@ struct DiscoverMapView: View {
         }
     }
     
+    /// Your own position: your photo (or initial) with a ring, instead of only the plain blue dot.
+    @ViewBuilder
+    private var ownLocationPin: some View {
+        let user = AuthManager.shared.currentUser
+        ZStack {
+            Circle().fill(Color.blue.opacity(0.18)).frame(width: 54, height: 54)
+            if let img = user?.uiImage {
+                Image(uiImage: img)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 38, height: 38)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(Color.blue, lineWidth: 3))
+            } else {
+                Circle().fill(Color.blue).frame(width: 38, height: 38)
+                    .overlay(Circle().stroke(Color.white, lineWidth: 3))
+                    .overlay(Text(String((user?.fullName ?? "Me").prefix(1)).uppercased())
+                        .font(.headline.bold()).foregroundColor(.white))
+            }
+        }
+        .shadow(color: Color.black.opacity(0.2), radius: 5, y: 2)
+    }
+    
+    /// Explains why the map has no position for you, instead of failing silently.
+    @ViewBuilder
+    private var locationStatusBanner: some View {
+        if locationManager.permissionDenied {
+            HStack(spacing: 10) {
+                Image(systemName: "location.slash.fill").foregroundColor(.white)
+                Text("Location is off. Turn it on to see yourself and share with friends.")
+                    .font(.caption.bold())
+                    .foregroundColor(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                Button {
+                    LocationManager.openAppSettings()
+                } label: {
+                    Text("Open Settings")
+                        .font(.caption2.bold())
+                        .foregroundColor(.red)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Color.white)
+                        .clipShape(Capsule())
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(Color.red.opacity(0.9))
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .padding(.horizontal, 16)
+        } else if locationManager.userLocation == nil {
+            HStack(spacing: 8) {
+                ProgressView().tint(.white)
+                Text("Finding your location…")
+                    .font(.caption.bold())
+                    .foregroundColor(.white)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(Color.black.opacity(0.75))
+            .clipShape(Capsule())
+        } else if isGhostModeEnabled {
+            HStack(spacing: 8) {
+                Image(systemName: "eye.slash.fill").foregroundColor(.white)
+                Text("Ghost mode is on: friends can't see you")
+                    .font(.caption.bold())
+                    .foregroundColor(.white)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(Color.purple.opacity(0.85))
+            .clipShape(Capsule())
+        }
+    }
+    
     @ViewBuilder
     private func activeVenueDestinationPin(name: String) -> some View {
         VStack(spacing: 2) {
@@ -471,6 +564,10 @@ struct DiscoverMapView: View {
                 
                 // Recenter GPS Button
                 Button {
+                    if locationManager.permissionDenied {
+                        LocationManager.openAppSettings()
+                        return
+                    }
                     locationManager.requestPermission()
                     if let loc = locationManager.userLocation {
                         withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) {
@@ -494,6 +591,8 @@ struct DiscoverMapView: View {
                 .buttonStyle(.plain)
             }
             .padding(.horizontal, 16)
+            
+            locationStatusBanner
             
             // 2. Active Outing Live Banner (if ongoing)
             if let active = activeOuting {
@@ -830,11 +929,10 @@ struct DiscoverMapView: View {
         guard let userLoc = locationManager.userLocation else { return "Nearby" }
         let targetLoc = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
         let straightMeters = userLoc.distance(from: targetLoc)
-        let roadMeters = straightMeters * 1.32
-        if roadMeters < 1000 {
-            return "\(Int(roadMeters)) m via road"
+        if straightMeters < 1000 {
+            return "\(Int(straightMeters)) m away"
         } else {
-            return String(format: "%.1f km via road", roadMeters / 1000.0)
+            return String(format: "%.1f km away", straightMeters / 1000.0)
         }
     }
     
@@ -851,8 +949,12 @@ struct DiscoverMapView: View {
             )
         }
         
-        let userCoord = locationManager.userLocation?.coordinate ?? CLLocationCoordinate2D(latitude: 30.3165, longitude: 78.0322)
-        calculateRouteToSpot(spot: spot, userLoc: userCoord)
+        // Route only from a real position; when the position arrives, onReceive(userLocation) draws it.
+        if let userCoord = locationManager.userLocation?.coordinate {
+            calculateRouteToSpot(spot: spot, userLoc: userCoord)
+        } else {
+            spotRoute = nil
+        }
     }
     
     private func calculateRouteToSpot(spot: ExploreSpotDTO, userLoc: CLLocationCoordinate2D) {
@@ -904,53 +1006,9 @@ struct DiscoverMapView: View {
                 )
             }
         } catch {
-            let roadPolyline = generatePracticalRoadCorridor(from: source, to: dest)
-            let roadDistance = calculatePolylineDistance(coordinates: roadPolyline)
-            return MemberRealRoute(
-                id: UUID().uuidString,
-                name: name,
-                polyline: MKPolyline(coordinates: roadPolyline, count: roadPolyline.count),
-                distanceMeters: roadDistance,
-                expectedTravelTime: (roadDistance / 1000.0) / 28.0 * 3600.0,
-                color: color
-            )
+            // No route available: show nothing rather than an invented road.
         }
         return nil
-    }
-    
-    private func generatePracticalRoadCorridor(from start: CLLocationCoordinate2D, to end: CLLocationCoordinate2D) -> [CLLocationCoordinate2D] {
-        var points: [CLLocationCoordinate2D] = [start]
-        let latDelta = end.latitude - start.latitude
-        let lonDelta = end.longitude - start.longitude
-        
-        let corner1 = CLLocationCoordinate2D(
-            latitude: start.latitude + latDelta * 0.45,
-            longitude: start.longitude + lonDelta * 0.15
-        )
-        let corner2 = CLLocationCoordinate2D(
-            latitude: start.latitude + latDelta * 0.55,
-            longitude: start.longitude + lonDelta * 0.85
-        )
-        let corner3 = CLLocationCoordinate2D(
-            latitude: start.latitude + latDelta * 0.90,
-            longitude: end.longitude
-        )
-        
-        points.append(corner1)
-        points.append(corner2)
-        points.append(corner3)
-        points.append(end)
-        return points
-    }
-    
-    private func calculatePolylineDistance(coordinates: [CLLocationCoordinate2D]) -> CLLocationDistance {
-        var total: CLLocationDistance = 0
-        for i in 0..<(coordinates.count - 1) {
-            let p1 = CLLocation(latitude: coordinates[i].latitude, longitude: coordinates[i].longitude)
-            let p2 = CLLocation(latitude: coordinates[i + 1].latitude, longitude: coordinates[i + 1].longitude)
-            total += p1.distance(from: p2)
-        }
-        return total
     }
     
     private func openInAppleMaps(spot: ExploreSpotDTO) {
@@ -962,18 +1020,26 @@ struct DiscoverMapView: View {
         ])
     }
     
-    private func resolveDestinationCoord() {
-        guard activeOuting != nil else { return }
-        if let userLoc = locationManager.userLocation {
-            destinationCoord = CLLocationCoordinate2D(
-                latitude: userLoc.coordinate.latitude + 0.008,
-                longitude: userLoc.coordinate.longitude + 0.006
-            )
-        } else if let firstFriend = liveFriends.first {
-            destinationCoord = CLLocationCoordinate2D(
-                latitude: firstFriend.latitude + 0.008,
-                longitude: firstFriend.longitude + 0.006
-            )
+    /// Looks the active outing's venue up on Apple Maps (name + address). If it cannot be found, no destination
+    /// pin or route is shown: a made-up point would be worse than none.
+    private func resolveDestinationCoord() async {
+        guard let active = activeOuting else {
+            destinationCoord = nil
+            activeMemberRoutes = []
+            return
+        }
+        let query = [active.venue_name, active.venue_address].filter { !$0.isEmpty }.joined(separator: ", ")
+        guard !query.isEmpty else { destinationCoord = nil; return }
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = query
+        if let loc = locationManager.userLocation {
+            request.region = MKCoordinateRegion(center: loc.coordinate, latitudinalMeters: 50_000, longitudinalMeters: 50_000)
+        }
+        do {
+            let response = try await MKLocalSearch(request: request).start()
+            destinationCoord = response.mapItems.first?.placemark.coordinate
+        } catch {
+            destinationCoord = nil
         }
     }
     
@@ -989,7 +1055,8 @@ struct DiscoverMapView: View {
     
     private func colorForUser(_ name: String) -> Color {
         let colors: [Color] = [OutingTheme.brandOrange, Color.blue, Color.purple, Color.teal, Color.indigo]
-        let hash = abs(name.hashValue)
+        // Deterministic: String.hashValue is re-randomised on every app launch, which re-coloured people each time.
+        let hash = name.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7fffffff }
         return colors[hash % colors.count]
     }
 }
