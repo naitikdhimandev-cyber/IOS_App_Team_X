@@ -794,6 +794,13 @@ struct CrewDTO: Codable, Identifiable {
 }
 
 // MARK: - Instagram-Style Story DTO
+struct StoryReactionDTO: Codable, Identifiable, Equatable {
+    var id: String { user_id }
+    let user_id: String
+    let user_name: String
+    let emoji: String
+}
+
 struct StoryDTO: Codable, Identifiable {
     let id: String
     let user_id: String
@@ -803,7 +810,8 @@ struct StoryDTO: Codable, Identifiable {
     let image_base64: String?
     let caption: String?
     let created_at: String
-    
+    var reactions: [StoryReactionDTO] = []
+
     var uiImage: UIImage? {
         if let base64 = image_base64, !base64.isEmpty, let data = Data(base64Encoded: base64) {
             return UIImage(data: data)
@@ -1487,7 +1495,62 @@ final class NetworkManager {
         }
         return false
     }
-    
+
+    // MARK: - Moment/Story Reactions
+    @MainActor
+    private func applyStoryReactionLocally(storyId: String, userId: String, userName: String, emoji: String?) {
+        guard let idx = stories.firstIndex(where: { $0.id == storyId }) else { return }
+        stories[idx].reactions.removeAll(where: { $0.user_id == userId })
+        if let emoji = emoji {
+            stories[idx].reactions.append(StoryReactionDTO(user_id: userId, user_name: userName, emoji: emoji))
+        }
+        OutingDiskCache.shared.save(stories, forKey: "stories")
+    }
+
+    @discardableResult
+    func reactToStory(storyId: String, emoji: String) async -> Bool {
+        guard let url = URL(string: "\(baseURLString)/api/stories/\(storyId)/react") else { return false }
+        let currentUser = AuthManager.shared.currentUser
+        let uid = currentUser?.id ?? "local-user"
+        let uname = currentUser?.fullName ?? "You"
+
+        // Optimistic: reflect the reaction locally right away rather than waiting on the
+        // round trip or the WS echo, matching the pattern used for RSVPs/friend requests.
+        await applyStoryReactionLocally(storyId: storyId, userId: uid, userName: uname, emoji: emoji)
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: Any] = ["user_id": uid, "user_name": uname, "emoji": emoji]
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+
+        do {
+            let (_, response) = try await urlSession.data(for: request)
+            return (response as? HTTPURLResponse)?.statusCode == 200
+        } catch {
+            print("React to story error: \(error)")
+        }
+        return false
+    }
+
+    @discardableResult
+    func removeStoryReaction(storyId: String) async -> Bool {
+        guard let currentUser = AuthManager.shared.currentUser else { return false }
+        guard let url = URL(string: "\(baseURLString)/api/stories/\(storyId)/react?user_id=\(currentUser.id)") else { return false }
+
+        await applyStoryReactionLocally(storyId: storyId, userId: currentUser.id, userName: currentUser.fullName, emoji: nil)
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        do {
+            let (_, response) = try await urlSession.data(for: request)
+            return (response as? HTTPURLResponse)?.statusCode == 200
+        } catch {
+            print("Remove story reaction error: \(error)")
+        }
+        return false
+    }
+
     // MARK: - Outing Edit & Delete
     func updateOuting(outingId: String, title: String, date: String, venueName: String, venueCategory: String, venueAddress: String, notes: String, imageUrl: String? = nil) async -> Bool {
         guard let url = URL(string: "\(baseURLString)/api/outings/\(outingId)") else { return false }
@@ -2766,7 +2829,39 @@ final class NetworkManager {
                         generator.notificationOccurred(.success)
                     }
                 }
-                
+
+            case "story_created":
+                if let storyData = json["data"] as? [String: Any],
+                   let rawData = try? JSONSerialization.data(withJSONObject: storyData),
+                   let story = try? JSONDecoder().decode(StoryDTO.self, from: rawData) {
+                    if !self.stories.contains(where: { $0.id == story.id }) {
+                        self.stories.insert(story, at: 0)
+                        OutingDiskCache.shared.save(self.stories, forKey: "stories")
+                    }
+                }
+
+            case "story_deleted":
+                if let delData = json["data"] as? [String: Any],
+                   let storyId = delData["id"] as? String {
+                    self.stories.removeAll(where: { $0.id == storyId })
+                    OutingDiskCache.shared.save(self.stories, forKey: "stories")
+                }
+
+            case "story_reaction":
+                if let reactData = json["data"] as? [String: Any],
+                   let storyId = reactData["story_id"] as? String,
+                   let userId = reactData["user_id"] as? String,
+                   let action = reactData["action"] as? String,
+                   let idx = self.stories.firstIndex(where: { $0.id == storyId }) {
+                    self.stories[idx].reactions.removeAll(where: { $0.user_id == userId })
+                    if action == "added",
+                       let userName = reactData["user_name"] as? String,
+                       let emoji = reactData["emoji"] as? String {
+                        self.stories[idx].reactions.append(StoryReactionDTO(user_id: userId, user_name: userName, emoji: emoji))
+                    }
+                    OutingDiskCache.shared.save(self.stories, forKey: "stories")
+                }
+
             case "device_proximity":
                 if let proximityData = json["data"] as? [String: Any],
                    let rawData = try? JSONSerialization.data(withJSONObject: proximityData),

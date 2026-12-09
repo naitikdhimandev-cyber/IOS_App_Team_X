@@ -8,13 +8,37 @@ struct StoryViewerModalView: View {
     var onMomentViewed: ((String) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     
+    @State private var net = NetworkManager.shared
     @State private var progress: Double = 0.0
     @State private var isPaused: Bool = false
     @State private var timer: Timer? = nil
-    
+    @State private var showDeleteConfirm = false
+
     private var currentStory: StoryDTO? {
         guard currentIndex >= 0 && currentIndex < stories.count else { return nil }
         return stories[currentIndex]
+    }
+
+    private var isOwnStory: Bool {
+        currentStory?.user_id == AuthManager.shared.currentUser?.id
+    }
+
+    private var hasReacted: Bool {
+        guard let uid = AuthManager.shared.currentUser?.id, let story = currentStory else { return false }
+        return story.reactions.contains(where: { $0.user_id == uid })
+    }
+
+    private func toggleReaction() {
+        guard let story = currentStory else { return }
+        HapticFeedbackEngine.impact(.light)
+        let alreadyReacted = hasReacted
+        Task {
+            if alreadyReacted {
+                await net.removeStoryReaction(storyId: story.id)
+            } else {
+                await net.reactToStory(storyId: story.id, emoji: "❤️")
+            }
+        }
     }
     
     var body: some View {
@@ -166,7 +190,22 @@ struct StoryViewerModalView: View {
                         }
                         
                         Spacer()
-                        
+
+                        // Delete Button (own moments only)
+                        if isOwnStory {
+                            Button {
+                                isPaused = true
+                                showDeleteConfirm = true
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.system(size: 14, weight: .bold))
+                                    .foregroundColor(.white)
+                                    .padding(8)
+                                    .background(Color.white.opacity(0.2))
+                                    .clipShape(Circle())
+                            }
+                        }
+
                         // Close Button
                         Button {
                             dismiss()
@@ -183,7 +222,35 @@ struct StoryViewerModalView: View {
                     .padding(.top, 10)
                     
                     Spacer()
-                    
+
+                    // Reaction Row (heart + count) -- sits in the same bottom-anchored block as
+                    // the caption below it, rather than as a separate overlay, so it can't drift
+                    // out of place the way the caption once did.
+                    HStack {
+                        Spacer()
+                        Button {
+                            toggleReaction()
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: hasReacted ? "heart.fill" : "heart")
+                                    .font(.system(size: 17, weight: .bold))
+                                    .foregroundColor(hasReacted ? Color(red: 1, green: 0.27, blue: 0.4) : .white)
+                                if !story.reactions.isEmpty {
+                                    Text("\(story.reactions.count)")
+                                        .font(.system(size: 13, weight: .bold))
+                                        .foregroundColor(.white)
+                                }
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 9)
+                            .background(Color.black.opacity(0.5))
+                            .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 10)
+
                     // Bottom Caption (if any)
                     if let caption = story.caption, !caption.isEmpty {
                         HStack {
@@ -211,6 +278,21 @@ struct StoryViewerModalView: View {
         }
         .onDisappear {
             stopTimer()
+        }
+        .alert("Delete this moment?", isPresented: $showDeleteConfirm) {
+            Button("Cancel", role: .cancel) {
+                isPaused = false
+            }
+            Button("Delete", role: .destructive) {
+                if let story = currentStory {
+                    Task {
+                        _ = await net.deleteStory(storyId: story.id)
+                    }
+                }
+                dismiss()
+            }
+        } message: {
+            Text("This can't be undone.")
         }
     }
     
