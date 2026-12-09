@@ -142,6 +142,36 @@ struct DiscoverMapView: View {
     @State private var selectedFriend: FriendLocationDTO? = nil
     @State private var selectedSpot: ExploreSpotDTO? = nil
     @State private var hasCenteredOnUser = false
+
+    // The map's current on-screen region (kept in sync via .onMapCameraChange below), used to
+    // decide which explore-spot pins to show -- see `visibleSpots`.
+    @State private var visibleRegion: MKCoordinateRegion? = nil
+    // Below this zoomed-out span, showing every spot in net.exploreSpots at once is just clutter
+    // (think "every restaurant in the city" all crammed onto one screen); only start showing
+    // individual pins once the user has zoomed in past city-wide, like Google Maps does.
+    private let spotVisibilitySpanThreshold: Double = 0.035
+
+    // Pins to actually draw for explore spots: just the selected one when something's selected
+    // (so it reads as the one "main" destination, Google-Maps style), otherwise only the spots
+    // that fall inside the currently visible map region once zoomed in close enough -- others
+    // reappear on their own once the user pans/zooms over to them.
+    private var visibleSpots: [ExploreSpotDTO] {
+        guard selectedFilter == .all || selectedFilter == .places else { return [] }
+        if let selected = selectedSpot {
+            return [selected]
+        }
+        guard let region = visibleRegion, region.span.latitudeDelta <= spotVisibilitySpanThreshold else {
+            return []
+        }
+        let latHalf = region.span.latitudeDelta / 2
+        let lonHalf = region.span.longitudeDelta / 2
+        let latRange = (region.center.latitude - latHalf)...(region.center.latitude + latHalf)
+        let lonRange = (region.center.longitude - lonHalf)...(region.center.longitude + lonHalf)
+        // Use the same `coordinate` (with its fallback) that the pin itself is actually plotted at,
+        // rather than the raw optional lat/lon, so a spot with no coordinates isn't mistakenly
+        // treated as always "in view" or always filtered out.
+        return net.exploreSpots.filter { latRange.contains($0.coordinate.latitude) && lonRange.contains($0.coordinate.longitude) }
+    }
     @State private var showingQuickDropSheet = false
     @State private var showingAddToOutingSheet = false
     @State private var showingCreateOutingForSpot = false
@@ -181,12 +211,11 @@ struct DiscoverMapView: View {
                         }
                     }
                     
-                    // Curated Explore Spots & Restaurants
-                    if selectedFilter == .all || selectedFilter == .places || selectedSpot != nil {
-                        ForEach(net.exploreSpots) { spot in
-                            Annotation(spot.name, coordinate: spot.coordinate) {
-                                spotAnnotationPin(spot)
-                            }
+                    // Curated Explore Spots & Restaurants -- only the ones currently in view (or
+                    // just the selected one), not the whole city at once. See `visibleSpots`.
+                    ForEach(visibleSpots) { spot in
+                        Annotation(spot.name, coordinate: spot.coordinate) {
+                            spotAnnotationPin(spot)
                         }
                     }
                     
@@ -217,6 +246,9 @@ struct DiscoverMapView: View {
                     }
                 }
                 .mapStyle(.standard(elevation: .realistic))
+                .onMapCameraChange(frequency: .onEnd) { context in
+                    visibleRegion = context.region
+                }
                 .ignoresSafeArea(edges: .top)
                 
                 // Top Overlay Controls
