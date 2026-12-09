@@ -2282,8 +2282,21 @@ final class NetworkManager {
         do {
             let (_, response) = try await urlSession.data(for: request)
             if let http = response as? HTTPURLResponse, http.statusCode == 200 {
-                await fetchRegisteredUsers()
-                await fetchOutings()
+                // Run these concurrently (async let) rather than one after another -- they're
+                // independent, so awaiting them in sequence only adds up each round trip's
+                // latency for no reason and makes the accept feel sluggish.
+                async let registeredUsers: () = fetchRegisteredUsers()
+                async let outingsFetch: () = fetchOutings()
+                if actionType == "friend_request" && action == "accept" {
+                    // Accepting here immediately creates a mutual friendship server-side, but
+                    // without this the responder's own Friends list never picked up the new
+                    // friend until some unrelated screen happened to refetch it.
+                    async let friendsFetch: () = fetchFriends()
+                    async let pendingFetch: () = fetchPendingFriendRequests()
+                    _ = await (registeredUsers, outingsFetch, friendsFetch, pendingFetch)
+                } else {
+                    _ = await (registeredUsers, outingsFetch)
+                }
                 return true
             }
         } catch {
@@ -2331,8 +2344,20 @@ final class NetworkManager {
         do {
             let (_, response) = try await urlSession.data(for: request)
             if let http = response as? HTTPURLResponse, http.statusCode == 200 {
-                await fetchPendingFriendRequests()
-                await fetchRegisteredUsers()
+                // Fire these together instead of one after another -- same reasoning as
+                // respondProximity above, so accepting doesn't feel slower than it needs to.
+                async let pendingFetch: () = fetchPendingFriendRequests()
+                async let registeredUsers: () = fetchRegisteredUsers()
+                if action == "accept" {
+                    // The server records the mutual friendship immediately on accept, but this
+                    // screen never refreshed net.friends itself -- so the "Your friends" list on
+                    // the Social tab wouldn't show the new friend until something unrelated
+                    // happened to refetch it. Pull it in right away instead.
+                    async let friendsFetch: () = fetchFriends()
+                    _ = await (pendingFetch, registeredUsers, friendsFetch)
+                } else {
+                    _ = await (pendingFetch, registeredUsers)
+                }
                 return true
             }
         } catch {
@@ -2340,7 +2365,7 @@ final class NetworkManager {
         }
         return false
     }
-    
+
     // Returns (success, status). `status` is the server's real status string on success
     // ("sent" / "already_requested" / "already_friends" / "auto_accepted"), or an error
     // message when success is false. Pass `targetUserId` whenever it's known so a
@@ -2883,16 +2908,33 @@ final class NetworkManager {
                         if action == "accept" {
                             HapticFeedbackEngine.success()
                         }
-                        await self.fetchRegisteredUsers()
-                        await self.fetchOutings()
-                        await self.fetchPendingFriendRequests()
+                        // All independent reads -- run them together instead of one after
+                        // another so this doesn't feel like it's lagging behind the accept.
+                        async let registeredUsers: () = self.fetchRegisteredUsers()
+                        async let outingsFetch: () = self.fetchOutings()
+                        async let pendingFetch: () = self.fetchPendingFriendRequests()
+                        if action == "accept" {
+                            // This fires on the ORIGINAL SENDER's device when the other person
+                            // accepts -- their Friends list needs the new friend too, not just
+                            // the responder's.
+                            async let friendsFetch: () = self.fetchFriends()
+                            _ = await (registeredUsers, outingsFetch, pendingFetch, friendsFetch)
+                        } else {
+                            _ = await (registeredUsers, outingsFetch, pendingFetch)
+                        }
                     }
                 }
-                
+
             case "friend_request_updated", "friend_removed":
-                await self.fetchPendingFriendRequests()
-                await self.fetchRegisteredUsers()
-                await self.fetchFriendLocations()
+                // Covers both directions of a direct (non-proximity) friend-request accept/decline,
+                // plus an unfriend -- refresh the actual friends list too, not just pending requests,
+                // or an accept silently never shows up for whichever device didn't trigger it.
+                // Run all three together: they're independent reads.
+                async let friendsFetch2: () = self.fetchFriends()
+                async let pendingFetch2: () = self.fetchPendingFriendRequests()
+                async let registeredUsers2: () = self.fetchRegisteredUsers()
+                async let friendLocations: () = self.fetchFriendLocations()
+                _ = await (friendsFetch2, pendingFetch2, registeredUsers2, friendLocations)
                 
             case "crew_created", "crew_updated", "crew_deleted":
                 await self.fetchCrews()
