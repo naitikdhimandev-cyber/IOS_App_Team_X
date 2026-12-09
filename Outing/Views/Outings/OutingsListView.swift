@@ -113,37 +113,25 @@ struct OutingsListView: View {
         return confirmedOutings
             .filter { $0.isUpcoming && !$0.isCompleted && !activeIds.contains($0.id) }
             .sorted { a, b in
-                let aActions = pendingActions(for: a)
-                let bActions = pendingActions(for: b)
-                if aActions != bActions {
-                    return aActions > bActions
+                // Outings with unseen activity float to the front, same "what's new" count that
+                // shows as the red badge on their cards — see OutingDTO.updateBadgeCount.
+                if a.updateBadgeCount != b.updateBadgeCount {
+                    return a.updateBadgeCount > b.updateBadgeCount
                 }
                 return a.parsedDate < b.parsedDate
             }
     }
-    
+
     private var heroOuting: OutingDTO? {
         if let active = activeOutings.first {
             return active
         }
         return allUpcoming.first
     }
-    
+
     private var upcomingOutingsSorted: [OutingDTO] {
         guard let hero = heroOuting else { return allUpcoming }
         return allUpcoming.filter { $0.id != hero.id }
-    }
-    
-    private func pendingActions(for outing: OutingDTO) -> Int {
-        var actions = 0
-        let unvoted = outing.cards.filter { $0.votes == 0 && !$0.isLockedBool }.count
-        actions += unvoted
-        let lastRead = UserDefaults.standard.integer(forKey: "last_read_msg_count_\(outing.id)")
-        let unreadMsgs = max(0, outing.messages.count - lastRead)
-        if unreadMsgs > 0 {
-            actions += min(unreadMsgs, 3)
-        }
-        return actions
     }
     
     private var unreadAlertsCount: Int {
@@ -422,7 +410,7 @@ struct OutingsListView: View {
                 HStack(spacing: OutingsHomeConfig.cardToCardSpacing) {
                     ForEach(upcomingOutingsSorted) { outing in
                         NavigationLink(destination: OutingDetailView(outingId: outing.id)) {
-                            UpcomingOutingCard(outing: outing, pendingCount: pendingActions(for: outing))
+                            UpcomingOutingCard(outing: outing, pendingCount: outing.updateBadgeCount)
                         }
                         .buttonStyle(.plain)
                     }
@@ -526,11 +514,15 @@ struct OutingsListView: View {
 // Hero card view component matching the design
 struct HeroCardView: View {
     let outing: OutingDTO
-    
+
+    // Same shared calculation the rest of the app's cards use — see OutingDTO.updateBadgeCount.
+    // This used to be its own separate count here (unvoted cards only, no messages, never
+    // cleared by viewing), which is why the hero card's badge used to disagree with the number
+    // shown on the same outing's card elsewhere.
     private var pendingCount: Int {
-        outing.cards.filter { $0.votes == 0 && !$0.isLockedBool }.count
+        outing.updateBadgeCount
     }
-    
+
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             // Background: Remote Cached Image from Backend or Cinematic Fallback
@@ -685,24 +677,108 @@ struct HeroCardView: View {
 }
 
 // Card view for upcoming outings in the slider
+// Bottom-left panel shape for UpcomingOutingCard: tall on the left (holding avatars + date),
+// flat for roughly the first half of the width, then curving smoothly down to a short sliver
+// on the right — not a straight-across rectangle. Matches the hand-drawn sketch exactly.
+struct AngledBottomPanel: Shape {
+    func path(in rect: CGRect) -> Path {
+        let leftHeight = rect.height * 0.40
+        let rightHeight = rect.height * 0.15
+        let flatUntilX = rect.width * 0.45
+        let topLeftY = rect.height - leftHeight
+        let topRightY = rect.height - rightHeight
+
+        var path = Path()
+        path.move(to: CGPoint(x: 0, y: topLeftY))
+        path.addLine(to: CGPoint(x: flatUntilX, y: topLeftY))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.width, y: topRightY),
+            control: CGPoint(x: rect.width * 0.80, y: topLeftY)
+        )
+        path.addLine(to: CGPoint(x: rect.width, y: rect.height))
+        path.addLine(to: CGPoint(x: 0, y: rect.height))
+        path.closeSubpath()
+        return path
+    }
+}
+
 struct UpcomingOutingCard: View {
     let outing: OutingDTO
     let pendingCount: Int
     
+    // Same "coral gradient" used as the fallback when the outing has no cover photo, matching
+    // the card's previous always-on look so an outing with no photo doesn't look broken.
+    private var coralFallback: some View {
+        LinearGradient(
+            colors: [OutingsHomeConfig.coralGradientStart, OutingsHomeConfig.coralGradientEnd],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    // A real iOS-style "glass" panel anchored to the bottom-left of the card — tall on the left
+    // (where the avatars + date sit), flat for a bit, then curving down to a short sliver on
+    // the right. This isn't a translucent material laid over the photo: it's a second copy of
+    // the SAME photo, heavily blurred, clipped to the panel's shape — exactly like iOS's own
+    // glass effect, where what you see through the glass is a blurred version of what's behind
+    // it. A thin white edge + soft highlight give it the glass sheen/rim light.
+    private func bottomPanel(imageURL: String?) -> some View {
+        ZStack {
+            if let imageURL, !imageURL.isEmpty {
+                CachedRemoteImage(urlString: imageURL) {
+                    coralFallback
+                }
+                .frame(width: OutingsHomeConfig.upcomingCardWidth, height: OutingsHomeConfig.upcomingCardHeight)
+                .blur(radius: 22)
+            } else {
+                coralFallback
+                    .frame(width: OutingsHomeConfig.upcomingCardWidth, height: OutingsHomeConfig.upcomingCardHeight)
+                    .blur(radius: 22)
+            }
+
+            // A touch of real glass "fogging" on top of the blurred photo, and a soft diagonal
+            // highlight near the top edge for the glass sheen.
+            Color.white.opacity(0.10)
+            LinearGradient(
+                colors: [Color.white.opacity(0.18), Color.clear],
+                startPoint: .top,
+                endPoint: .center
+            )
+        }
+        .clipShape(AngledBottomPanel())
+        .overlay(
+            AngledBottomPanel()
+                .stroke(Color.white.opacity(0.35), lineWidth: 1)
+        )
+    }
+
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            // Coral Gradient Background
-            RoundedRectangle(cornerRadius: OutingsHomeConfig.upcomingCardCornerRadius, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [OutingsHomeConfig.coralGradientStart, OutingsHomeConfig.coralGradientEnd],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .frame(width: OutingsHomeConfig.upcomingCardWidth, height: OutingsHomeConfig.upcomingCardHeight)
-                .shadow(color: OutingsHomeConfig.brandCoral.opacity(0.28), radius: 10, y: 5)
-            
+            // Real cover photo when the outing has one (matches HeroCardView), coral gradient
+            // only as a fallback — this used to always be solid orange regardless of the
+            // outing's actual theme/photo, which is the "orange preview" bug.
+            Group {
+                if let imgUrl = outing.image_url, !imgUrl.isEmpty {
+                    CachedRemoteImage(urlString: imgUrl) {
+                        coralFallback
+                    }
+                    .frame(width: OutingsHomeConfig.upcomingCardWidth, height: OutingsHomeConfig.upcomingCardHeight)
+                    .clipShape(RoundedRectangle(cornerRadius: OutingsHomeConfig.upcomingCardCornerRadius, style: .continuous))
+
+                    bottomPanel(imageURL: imgUrl)
+                        .frame(width: OutingsHomeConfig.upcomingCardWidth, height: OutingsHomeConfig.upcomingCardHeight)
+                        .clipShape(RoundedRectangle(cornerRadius: OutingsHomeConfig.upcomingCardCornerRadius, style: .continuous))
+                } else {
+                    coralFallback
+                        .frame(width: OutingsHomeConfig.upcomingCardWidth, height: OutingsHomeConfig.upcomingCardHeight)
+                        .clipShape(RoundedRectangle(cornerRadius: OutingsHomeConfig.upcomingCardCornerRadius, style: .continuous))
+
+                    bottomPanel(imageURL: nil)
+                        .frame(width: OutingsHomeConfig.upcomingCardWidth, height: OutingsHomeConfig.upcomingCardHeight)
+                        .clipShape(RoundedRectangle(cornerRadius: OutingsHomeConfig.upcomingCardCornerRadius, style: .continuous))
+                }
+            }
+
             // Content
             VStack(alignment: .leading, spacing: 0) {
                 // Title
@@ -713,6 +789,9 @@ struct UpcomingOutingCard: View {
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.trailing, 28)
+                    // Sits directly on the clear photo now (no panel behind it up here), so a
+                    // soft shadow keeps it readable over a bright photo.
+                    .shadow(color: Color.black.opacity(0.5), radius: 4, y: 1)
                 
                 Spacer()
                 
@@ -738,7 +817,11 @@ struct UpcomingOutingCard: View {
                 }
                 .foregroundColor(.white.opacity(0.92))
             }
-            .padding(OutingsHomeConfig.upcomingCardInnerPadding)
+            .padding(.horizontal, OutingsHomeConfig.upcomingCardInnerPadding)
+            .padding(.top, OutingsHomeConfig.upcomingCardInnerPadding)
+            // Smaller bottom inset than the other edges so the avatars + date sit lower,
+            // closer to the card's bottom edge, matching the now-smaller orange panel.
+            .padding(.bottom, 6)
             .frame(width: OutingsHomeConfig.upcomingCardWidth, height: OutingsHomeConfig.upcomingCardHeight, alignment: .leading)
             
             // Red Notification Badge floating on top-right edge (half inside, half outside)
@@ -953,97 +1036,81 @@ struct UserAvatarBubble: View {
 struct AllOutingsModalView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var net = NetworkManager.shared
-    @State private var selectedFilter: OutingFilter = .all
-    
+
     private var currentUserId: String? {
         AuthManager.shared.currentUser?.id
     }
-    
+
     private var currentUserName: String? {
         AuthManager.shared.currentUser?.fullName
     }
-    
+
     private var confirmedOutings: [OutingDTO] {
         net.outings.filter { $0.isConfirmed(forUser: currentUserId, userName: currentUserName) }
     }
-    
-    enum OutingFilter: String, CaseIterable {
-        case all = "All"
-        case today = "Today"
-        case upcoming = "Upcoming"
+
+    // Upcoming-only (today included, same as the home screen's definition), soonest first —
+    // no more All/Today/Upcoming filter pills, since this sheet is specifically "what's coming
+    // up," not a general outings browser. Outings already underway (isCurrentlyActive) are
+    // excluded too — they belong to the "Active" section on the home screen, not here.
+    private var upcomingOutings: [OutingDTO] {
+        confirmedOutings
+            .filter { $0.isUpcoming && !$0.isCompleted && !$0.isCurrentlyActive }
+            .sorted { $0.parsedDate < $1.parsedDate }
     }
-    
-    var filteredOutings: [OutingDTO] {
-        switch selectedFilter {
-        case .all:
-            return confirmedOutings.filter { !$0.isCompleted }
-        case .today:
-            return confirmedOutings.filter { $0.isToday && !$0.isCompleted }
-        case .upcoming:
-            return confirmedOutings.filter { $0.isUpcoming && !$0.isToday && !$0.isCompleted }
-        }
+
+    private var heroOuting: OutingDTO? {
+        upcomingOutings.first
     }
-    
+
+    private var restOfOutings: [OutingDTO] {
+        guard let hero = heroOuting else { return [] }
+        return upcomingOutings.filter { $0.id != hero.id }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
-                            ForEach(OutingFilter.allCases, id: \.self) { filter in
-                                Button {
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                                        selectedFilter = filter
-                                    }
-                                } label: {
-                                    Text(filter.rawValue)
-                                        .font(.subheadline.bold())
-                                        .padding(.horizontal, 16)
-                                        .padding(.vertical, 8)
-                                        .background(
-                                            selectedFilter == filter
-                                            ? OutingsHomeConfig.brandCoral
-                                            : OutingTheme.cardBackground
-                                        )
-                                        .foregroundColor(
-                                            selectedFilter == filter
-                                            ? .white
-                                            : OutingTheme.secondaryText
-                                        )
-                                        .clipShape(Capsule())
-                                }
-                            }
-                        }
-                        .padding(.horizontal)
-                    }
-                    .padding(.top, 10)
-                    
-                    if filteredOutings.isEmpty {
+                    if upcomingOutings.isEmpty {
                         VStack(spacing: 12) {
                             Image(systemName: "calendar.badge.exclamationmark")
                                 .font(.system(size: 40))
                                 .foregroundColor(.secondary)
-                            Text("No outings in this category")
+                            Text("No upcoming outings yet")
                                 .font(.headline)
                                 .foregroundColor(.secondary)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.top, 40)
                     } else {
-                        LazyVStack(spacing: 14) {
-                            ForEach(filteredOutings) { outing in
-                                NavigationLink(destination: OutingDetailView(outingId: outing.id)) {
-                                    OutingCardView(outing: outing)
-                                }
-                                .buttonStyle(.plain)
+                        // Soonest upcoming outing (today's, if there is one) as the big featured
+                        // card — same component as the home screen's hero card.
+                        if let hero = heroOuting {
+                            NavigationLink(destination: OutingDetailView(outingId: hero.id)) {
+                                HeroCardView(outing: hero)
                             }
+                            .buttonStyle(.plain)
+                            .padding(.horizontal)
+                            .padding(.top, 10)
                         }
-                        .padding(.horizontal)
+
+                        if !restOfOutings.isEmpty {
+                            LazyVStack(spacing: 14) {
+                                ForEach(restOfOutings) { outing in
+                                    NavigationLink(destination: OutingDetailView(outingId: outing.id)) {
+                                        OutingCardView(outing: outing)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.horizontal)
+                        }
                     }
                 }
                 .padding(.bottom, 30)
             }
-            .navigationTitle("All Outings")
+            .navigationTitle("Upcoming Outings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -1208,12 +1275,18 @@ struct ExploreAllPlacesSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
+                    // Matches the circular-chip close/back button used elsewhere in the app
+                    // (e.g. the Alerts screen) instead of a bare xmark.circle.fill symbol, which
+                    // looked thin and out of place next to native iOS sheet chrome.
                     Button {
                         dismiss()
                     } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.title3)
-                            .foregroundStyle(OutingTheme.secondaryText)
+                        Image(systemName: "xmark")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(OutingTheme.secondaryText)
+                            .frame(width: 30, height: 30)
+                            .background(Color(.systemGray5))
+                            .clipShape(Circle())
                     }
                 }
             }

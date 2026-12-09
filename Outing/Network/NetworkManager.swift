@@ -120,6 +120,39 @@ struct OutingDTO: Codable, Identifiable {
     }
 }
 
+// MARK: - Unified "what's new" badge for an outing
+//
+// Single source of truth for the red notification count shown on an outing's card, used
+// consistently by the hero card, the upcoming-outings slider, and the "View All" list — these
+// used to each compute their own (different, inconsistent) numbers. The rule: unread chat
+// activity always counts as exactly 1 (not one per message), new cards count exactly (2 new
+// cards = +2), and both clear the moment the user opens that part of the outing — not when a
+// card happens to get voted on or locked, which was the previous (confusing) behaviour.
+extension OutingDTO {
+    private var lastReadMsgCount: Int {
+        UserDefaults.standard.integer(forKey: "last_read_msg_count_\(id)")
+    }
+
+    private var lastSeenCardCount: Int {
+        UserDefaults.standard.integer(forKey: "last_seen_card_count_\(id)")
+    }
+
+    /// Whether there's chat activity the user hasn't opened the Chat tab to see yet.
+    var hasUnreadMessages: Bool {
+        messages.count > lastReadMsgCount
+    }
+
+    /// Exact number of cards (venue suggestions) added since the user last opened the Cards tab.
+    var newCardsCount: Int {
+        max(0, cards.count - lastSeenCardCount)
+    }
+
+    /// The single number shown as the red badge on this outing's card everywhere in the app.
+    var updateBadgeCount: Int {
+        (hasUnreadMessages ? 1 : 0) + newCardsCount
+    }
+}
+
 struct RSVPDTO: Codable, Identifiable {
     let id: String
     let outing_id: String
@@ -871,6 +904,10 @@ final class NetworkManager {
     var incomingProximity: ProximityEventDTO? = nil
     var incomingLiveAlert: LiveHangoutAlertDTO? = nil
     var activeOutingETAs: [String: [String: LiveHangoutAlertDTO]] = [:]
+    // Ephemeral presence only — not persisted. outing_id -> set of user_ids currently sitting in
+    // that outing's chat screen (per "chat_presence" WS events). Used to drive the heartbeat
+    // haptic that tells you someone else is in the chat with you right now.
+    var activeChatUsers: [String: Set<String>] = [:]
     var isConnectedToServer: Bool = false
     var lastSyncError: String? = nil
     
@@ -2033,12 +2070,20 @@ final class NetworkManager {
     }
     
     // MARK: - Update Real RSVP in Database
-    func updateRSVP(outingId: String, userName: String, status: String) async {
-        guard let url = URL(string: "\(baseURLString)/api/outings/\(outingId)/rsvp") else { return }
+    /// Updates RSVP status. Applies the change to local state immediately (optimistic update) so
+    /// the UI reflects it instantly instead of waiting on the round trip, reverts it if the
+    /// request actually fails, and reports success/failure so the caller can show real feedback.
+    /// Deliberately does NOT follow up with its own fetchOutings(): the server's "rsvp_updated"
+    /// broadcast already triggers that for every connected client (this one included), so doing
+    /// it again here was just a second, redundant full-list round trip stacked on top of the
+    /// first one.
+    @discardableResult
+    func updateRSVP(outingId: String, userName: String, status: String) async -> Bool {
+        guard let url = URL(string: "\(baseURLString)/api/outings/\(outingId)/rsvp") else { return false }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        
+
         let userId = AuthManager.shared.currentUser?.id ?? "local-user"
         let body: [String: Any] = [
             "user_id": userId,
@@ -2046,13 +2091,45 @@ final class NetworkManager {
             "status": status
         ]
         request.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        
+
+        let previousRSVPs = await MainActor.run { outings.first(where: { $0.id == outingId })?.rsvps }
+        await MainActor.run {
+            applyRSVPLocally(outingId: outingId, userId: userId, userName: userName, status: status)
+        }
+
         do {
-            _ = try await urlSession.data(for: request)
-            await fetchOutings()
+            let (_, response) = try await urlSession.data(for: request)
+            if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+                if let previousRSVPs = previousRSVPs {
+                    await MainActor.run { setRSVPs(outingId: outingId, rsvps: previousRSVPs) }
+                }
+                return false
+            }
+            return true
         } catch {
             print("Update RSVP error: \(error)")
+            if let previousRSVPs = previousRSVPs {
+                await MainActor.run { setRSVPs(outingId: outingId, rsvps: previousRSVPs) }
+            }
+            return false
         }
+    }
+
+    @MainActor
+    private func applyRSVPLocally(outingId: String, userId: String, userName: String, status: String) {
+        guard let idx = outings.firstIndex(where: { $0.id == outingId }) else { return }
+        if let rIdx = outings[idx].rsvps.firstIndex(where: { $0.user_id == userId || $0.user_name.lowercased() == userName.lowercased() }) {
+            let existing = outings[idx].rsvps[rIdx]
+            outings[idx].rsvps[rIdx] = RSVPDTO(id: existing.id, outing_id: outingId, user_id: userId, user_name: userName, status: status)
+        } else {
+            outings[idx].rsvps.append(RSVPDTO(id: UUID().uuidString, outing_id: outingId, user_id: userId, user_name: userName, status: status))
+        }
+    }
+
+    @MainActor
+    private func setRSVPs(outingId: String, rsvps: [RSVPDTO]) {
+        guard let idx = outings.firstIndex(where: { $0.id == outingId }) else { return }
+        outings[idx].rsvps = rsvps
     }
     
     // MARK: - Proximity / Proximity Shake API (Real-Time Nudge & Vibrate)
@@ -2426,6 +2503,26 @@ final class NetworkManager {
         }
     }
     
+    /// Tells the server "I'm looking at (or just left) this outing's chat right now" so other
+    /// members currently in the same chat get a live presence cue. Fire-and-forget, best-effort —
+    /// if the socket isn't up there's simply no presence cue this session, which is fine.
+    func sendChatPresence(outingId: String, active: Bool) {
+        guard let task = webSocketTask, task.state == .running else { return }
+        let payload: [String: Any] = [
+            "type": "chat_presence",
+            "outing_id": outingId,
+            "user_name": AuthManager.shared.currentUser?.fullName ?? "",
+            "active": active
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: payload),
+              let text = String(data: data, encoding: .utf8) else { return }
+        task.send(.string(text)) { error in
+            if let error = error {
+                print("ℹ️ chat_presence send error: \(error.localizedDescription)")
+            }
+        }
+    }
+
     private func listenForWebSocketMessages() {
         guard let task = webSocketTask, task.state == .running else { return }
         
@@ -2455,6 +2552,10 @@ final class NetworkManager {
                 self.stopPingTimer()
                 Task { @MainActor in
                     self.isConnectedToServer = false
+                    // The socket is gone, so any "someone's in this chat" cues we were holding
+                    // are stale — clear them rather than risk a heartbeat haptic for someone
+                    // who's no longer actually there.
+                    self.activeChatUsers.removeAll()
                 }
                 self.startFallbackPolling()
                 print("ℹ️ WebSocket paused: \(error.localizedDescription). Using polling fallback & reconnecting in 15s...")
@@ -2572,6 +2673,20 @@ final class NetworkManager {
                 
             case "outing_created", "rsvp_updated":
                 await self.fetchOutings()
+
+            case "chat_presence":
+                if let d = json["data"] as? [String: Any],
+                   let outingId = d["outing_id"] as? String,
+                   let userId = d["user_id"] as? String {
+                    let active = d["active"] as? Bool ?? false
+                    var set = self.activeChatUsers[outingId] ?? []
+                    if active {
+                        set.insert(userId)
+                    } else {
+                        set.remove(userId)
+                    }
+                    self.activeChatUsers[outingId] = set
+                }
                 
             case "friend_status_updated":
                 if let dataDict = json["data"] as? [String: Any],
