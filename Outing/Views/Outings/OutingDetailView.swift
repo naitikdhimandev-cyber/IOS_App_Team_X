@@ -2471,13 +2471,15 @@ struct InviteFriendsToOutingSheet: View {
                                         let haptic = UIImpactFeedbackGenerator(style: .medium)
                                         haptic.impactOccurred()
                                         Task {
+                                            // sendProximity now patches this outing's RSVPs locally on
+                                            // success, so there's no need to refetch every outing here too.
                                             _ = await net.sendProximity(
                                                 targetUserId: friend.id,
+                                                targetUserName: friend.full_name,
                                                 actionType: "outing_invite",
                                                 outingId: outing.id,
                                                 outingTitle: outing.title
                                             )
-                                            await net.fetchOutings()
                                         }
                                     } label: {
                                         Text("Invite")

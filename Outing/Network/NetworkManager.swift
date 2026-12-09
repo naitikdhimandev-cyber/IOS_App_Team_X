@@ -901,6 +901,12 @@ final class NetworkManager {
     var stories: [StoryDTO] = []
     var exploreSpots: [ExploreSpotDTO] = []
     var pendingFriendRequests: [FriendRequestDTO] = []
+    // IDs of users we've sent an outgoing friend request to (via the proximity sheet, the normal
+    // Add Friends list, or a QR scan) that the server has confirmed as sent/pending. A single
+    // shared set so every screen that shows that same person -- proximity radar, Add Friends list,
+    // a future screen -- immediately reflects "already sent" instead of offering Add again, rather
+    // than each screen tracking its own local, forgotten-on-dismiss copy of the same fact.
+    var sentFriendRequestTargetIds: Set<String> = []
     var incomingProximity: ProximityEventDTO? = nil
     var incomingLiveAlert: LiveHangoutAlertDTO? = nil
     var activeOutingETAs: [String: [String: LiveHangoutAlertDTO]] = [:]
@@ -2133,14 +2139,18 @@ final class NetworkManager {
     }
     
     // MARK: - Proximity / Proximity Shake API (Real-Time Nudge & Vibrate)
-    func sendProximity(targetUserId: String, actionType: String, outingId: String? = nil, outingTitle: String? = nil) async -> Bool {
+    // `targetUserName` is optional only for source compatibility with older call sites;
+    // pass it whenever the caller has it so a successful outing_invite can be reflected
+    // locally right away instead of waiting on a refetch.
+    @discardableResult
+    func sendProximity(targetUserId: String, targetUserName: String? = nil, actionType: String, outingId: String? = nil, outingTitle: String? = nil) async -> Bool {
         guard let url = URL(string: "\(baseURLString)/api/proximity/send") else { return false }
         guard let currentUser = AuthManager.shared.currentUser else { return false }
-        
+
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        
+
         var body: [String: Any] = [
             "sender_id": currentUser.id,
             "sender_name": currentUser.fullName,
@@ -2149,14 +2159,38 @@ final class NetworkManager {
         ]
         if let outingId = outingId { body["outing_id"] = outingId }
         if let outingTitle = outingTitle { body["outing_title"] = outingTitle }
-        
+
         request.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        
+
         do {
-            let (_, response) = try await urlSession.data(for: request)
-            if let http = response as? HTTPURLResponse, http.statusCode == 200 {
-                return true
+            let (data, response) = try await urlSession.data(for: request)
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+                return false
             }
+            let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            let status = json?["status"] as? String ?? "sent"
+
+            switch actionType {
+            case "friend_request":
+                switch status {
+                case "sent", "already_requested":
+                    await MainActor.run { sentFriendRequestTargetIds.insert(targetUserId) }
+                case "already_friends":
+                    await fetchFriends()
+                default:
+                    break
+                }
+            case "outing_invite":
+                if let outingId = outingId, let name = targetUserName,
+                   status == "sent" || status == "already_in_outing" {
+                    await MainActor.run {
+                        applyRSVPLocally(outingId: outingId, userId: targetUserId, userName: name, status: "Invited")
+                    }
+                }
+            default:
+                break
+            }
+            return true
         } catch {
             print("Send proximity error: \(error)")
         }
@@ -2244,12 +2278,19 @@ final class NetworkManager {
         return false
     }
     
-    func sendFriendRequest(targetUsernameOrId: String) async -> (Bool, String) {
+    // Returns (success, status). `status` is the server's real status string on success
+    // ("sent" / "already_requested" / "already_friends" / "auto_accepted"), or an error
+    // message when success is false. Pass `targetUserId` whenever it's known so a
+    // successful send is reflected immediately in `sentFriendRequestTargetIds` -- every
+    // screen that shows that person then shows "Sent" instead of "Add", and the button
+    // can't be clicked again to queue up a duplicate request.
+    @discardableResult
+    func sendFriendRequest(targetUserId: String? = nil, targetUsernameOrId: String) async -> (Bool, String) {
         guard let url = URL(string: "\(baseURLString)/api/friends/request") else { return (false, "Invalid URL") }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        
+
         let uid = AuthManager.shared.currentUser?.id ?? "local-user"
         let uname = AuthManager.shared.currentUser?.fullName ?? "You"
         let body: [String: Any] = [
@@ -2258,15 +2299,27 @@ final class NetworkManager {
             "target_username_or_id": targetUsernameOrId
         ]
         request.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        
+
         do {
             let (data, response) = try await urlSession.data(for: request)
-            if let http = response as? HTTPURLResponse, http.statusCode == 200 {
-                return (true, "Friend request sent!")
-            } else {
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                 let errStr = String(data: data, encoding: .utf8) ?? "User not found"
                 return (false, errStr)
             }
+            let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            let status = json?["status"] as? String ?? "sent"
+            switch status {
+            case "already_friends":
+                await fetchFriends()
+            case "auto_accepted":
+                if let tid = targetUserId { await MainActor.run { sentFriendRequestTargetIds.remove(tid) } }
+                await fetchFriends()
+            case "already_requested", "sent":
+                if let tid = targetUserId { await MainActor.run { sentFriendRequestTargetIds.insert(tid) } }
+            default:
+                break
+            }
+            return (true, status)
         } catch {
             return (false, error.localizedDescription)
         }

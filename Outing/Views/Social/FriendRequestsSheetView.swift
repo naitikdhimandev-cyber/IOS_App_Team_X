@@ -343,7 +343,9 @@ struct AddFriendByUsernameSheet: View {
     private let net = NetworkManager.shared
     
     @State private var searchText: String = ""
-    @State private var isSending: Bool = false
+    // The id of the row currently sending a request, if any -- NOT a single shared bool,
+    // so sending to one person doesn't disable (or re-enable) every other row's button.
+    @State private var sendingUserId: String? = nil
     @State private var resultMessage: String = ""
     @State private var resultIsSuccess: Bool = false
     @State private var showResult: Bool = false
@@ -523,57 +525,77 @@ struct AddFriendByUsernameSheet: View {
             }
             
             Spacer()
-            
+
             // Send Request Button
-            Button {
-                sendRequest(to: user)
-            } label: {
-                if isSending {
-                    ProgressView()
-                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                        .frame(width: 18, height: 18)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        .background(Color(hex: "FF6542").opacity(0.6))
-                        .clipShape(Capsule())
-                } else {
-                    Text("Add")
+            let isSendingThis = sendingUserId == user.id
+            let alreadySent = net.sentFriendRequestTargetIds.contains(user.id)
+
+            if alreadySent {
+                HStack(spacing: 4) {
+                    Image(systemName: "paperplane.fill")
+                        .font(.system(size: 11))
+                    Text("Sent")
                         .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 7)
-                        .background(Color(hex: "FF6542"))
-                        .clipShape(Capsule())
                 }
+                .foregroundColor(Color(hex: "FF6542"))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 7)
+                .background(Color(hex: "FF6542").opacity(0.12))
+                .clipShape(Capsule())
+            } else {
+                Button {
+                    sendRequest(to: user)
+                } label: {
+                    if isSendingThis {
+                        ProgressView()
+                            .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                            .frame(width: 18, height: 18)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 7)
+                            .background(Color(hex: "FF6542").opacity(0.6))
+                            .clipShape(Capsule())
+                    } else {
+                        Text("Add")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 7)
+                            .background(Color(hex: "FF6542"))
+                            .clipShape(Capsule())
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(sendingUserId != nil)
             }
-            .buttonStyle(.plain)
-            .disabled(isSending)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
     }
     
     private func sendRequest(to user: UserDTO) {
-        isSending = true
+        sendingUserId = user.id
         showResult = false
-        
+
         Task {
-            let (success, message) = await net.sendFriendRequest(targetUsernameOrId: user.username)
+            let (success, status) = await net.sendFriendRequest(targetUserId: user.id, targetUsernameOrId: user.username)
             await MainActor.run {
-                isSending = false
-                resultIsSuccess = success
-                if success {
-                    resultMessage = "Friend request sent to \(user.full_name)!"
-                } else if message.contains("already_friends") || message.contains("already mutual") {
-                    resultMessage = "You're already friends with \(user.full_name)"
-                    resultIsSuccess = true
-                } else if message.contains("auto_accepted") {
-                    resultMessage = "You and \(user.full_name) are now friends! 🎉"
-                    resultIsSuccess = true
-                } else if message.contains("already_requested") {
-                    resultMessage = "Request already sent to \(user.full_name)"
-                } else {
+                sendingUserId = nil
+                if !success {
+                    // `status` is a genuine transport/server error here, not a status code.
+                    resultIsSuccess = false
                     resultMessage = "Could not send request. Try again."
+                } else {
+                    resultIsSuccess = true
+                    switch status {
+                    case "already_friends":
+                        resultMessage = "You're already friends with \(user.full_name)"
+                    case "auto_accepted":
+                        resultMessage = "You and \(user.full_name) are now friends! 🎉"
+                    case "already_requested":
+                        resultMessage = "Request already sent to \(user.full_name)"
+                    default:
+                        resultMessage = "Friend request sent to \(user.full_name)!"
+                    }
                 }
                 withAnimation(.spring(response: 0.3)) {
                     showResult = true

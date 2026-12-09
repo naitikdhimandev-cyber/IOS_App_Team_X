@@ -578,7 +578,11 @@ struct QRScannerSheetView: View {
         haptic.impactOccurred()
         
         Task {
-            let (success, message) = await NetworkManager.shared.sendFriendRequest(targetUsernameOrId: cleaned)
+            // Pass targetId (when we have a resolved user id, not just a scanned username/handle)
+            // so a successful send also updates the shared sentFriendRequestTargetIds set -- that's
+            // what makes "already sent" show up in the proximity sheet and Add Friends list too,
+            // not just here.
+            let (success, message) = await NetworkManager.shared.sendFriendRequest(targetUserId: targetId, targetUsernameOrId: cleaned)
             await MainActor.run {
                 sendingTargetId = nil
                 isSuccess = success

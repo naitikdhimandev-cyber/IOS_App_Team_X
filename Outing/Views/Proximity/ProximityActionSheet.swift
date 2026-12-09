@@ -464,8 +464,11 @@ struct ProximityActionSheet: View {
                                     $0.user_id == user.id || $0.user_name.lowercased() == user.full_name.lowercased()
                                 }) ?? false
                                 let isPendingRequest = net.pendingFriendRequests.contains(where: { $0.sender_id == user.id })
-                                
-                                let isAlreadyConnected: Bool = (actionType == "friend_request" && isFriend) || (actionType == "outing_invite" && isAlreadyInOuting)
+                                // We've already sent this person a friend request (server-confirmed), so
+                                // offering "Add" again would just queue up a duplicate send.
+                                let alreadySentRequest = net.sentFriendRequestTargetIds.contains(user.id)
+
+                                let isAlreadyConnected: Bool = (actionType == "friend_request" && (isFriend || alreadySentRequest)) || (actionType == "outing_invite" && isAlreadyInOuting)
                                 
                                 Button {
                                     triggerProximity(targetUser: user, actionType: actionType, outingId: outingId, outingTitle: outingTitle)
@@ -509,6 +512,18 @@ struct ProximityActionSheet: View {
                                                     Image(systemName: "clock.fill")
                                                         .font(.system(size: 11))
                                                     Text("Pending")
+                                                        .font(.system(size: 12, weight: .bold))
+                                                }
+                                                .padding(.horizontal, 12)
+                                                .padding(.vertical, 7)
+                                                .background(Color.orange.opacity(0.12))
+                                                .foregroundStyle(.orange)
+                                                .clipShape(Capsule())
+                                            } else if alreadySentRequest {
+                                                HStack(spacing: 4) {
+                                                    Image(systemName: "paperplane.fill")
+                                                        .font(.system(size: 11))
+                                                    Text("Sent")
                                                         .font(.system(size: 12, weight: .bold))
                                                 }
                                                 .padding(.horizontal, 12)
@@ -645,6 +660,7 @@ struct ProximityActionSheet: View {
         Task {
             let success = await net.sendProximity(
                 targetUserId: targetUser.id,
+                targetUserName: targetUser.full_name,
                 actionType: actionType,
                 outingId: outingId,
                 outingTitle: outingTitle
