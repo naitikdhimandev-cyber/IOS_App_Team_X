@@ -91,7 +91,11 @@ extension Color {
         case 8: // ARGB (32-bit)
             (a, r, g, b) = (int >> 24, int >> 16 & 0xFF, int >> 8 & 0xFF, int & 0xFF)
         default:
-            (a, r, g, b) = (255, 0, 0, 0)
+            // An empty or malformed hex (e.g. a user with no avatar_color set yet) used to fall
+            // through to solid black, which made every avatar without a photo look like a blank
+            // black circle instead of showing its letter-initials fallback. Default to the brand
+            // orange instead, so a missing/invalid color never reads as "broken".
+            (a, r, g, b) = (255, 250, 114, 76) // #FA724C -- OutingTheme.brandOrange
         }
         self.init(
             .sRGB,

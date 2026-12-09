@@ -91,11 +91,15 @@ struct SocialView: View {
             )
         }
         
-        // 2. Friends groups
+        // 2. Friends groups -- built into their own array and explicitly sorted below, rather than
+        // appended straight from the dictionary loop: a Dictionary's iteration order isn't tied to
+        // insertion order, so appending as we iterate made the avatar row quietly reshuffle itself
+        // between refreshes even when nothing the user cared about had changed.
+        var friendGroups: [UserMomentGroup] = []
         for (uid, moments) in groupsDict {
             if uid == currentUserId { continue }
             let sorted = moments.sorted { $0.created_at < $1.created_at }
-            result.append(
+            friendGroups.append(
                 UserMomentGroup(
                     userId: uid,
                     userName: userNames[uid] ?? "Friend",
@@ -104,7 +108,20 @@ struct SocialView: View {
                 )
             )
         }
-        
+        // Unwatched groups first, then newest-first within each bucket (created_at is ISO8601,
+        // so plain string comparison sorts chronologically). Ties break on userId so that two
+        // groups updated at the exact same instant still land in a fixed, repeatable order.
+        friendGroups.sort { lhs, rhs in
+            let lhsViewed = isGroupAllViewed(lhs)
+            let rhsViewed = isGroupAllViewed(rhs)
+            if lhsViewed != rhsViewed { return !lhsViewed }
+            let lhsLatest = lhs.moments.last?.created_at ?? ""
+            let rhsLatest = rhs.moments.last?.created_at ?? ""
+            if lhsLatest != rhsLatest { return lhsLatest > rhsLatest }
+            return lhs.userId < rhs.userId
+        }
+        result.append(contentsOf: friendGroups)
+
         return result
     }
     
