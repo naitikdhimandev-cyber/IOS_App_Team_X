@@ -961,11 +961,32 @@ struct OutingGalleryDetailView: View {
     @State private var isUploading = false
     @State private var showingUploadSheet = false
     @State private var selectedMemoryForFullScreen: MemoryDTO? = nil
-    
+    @State private var selectedUploaderGroup: UploaderPhotoGroup? = nil
+
     var memories: [MemoryDTO] {
         net.memories.filter { $0.outing_id == outing.id }
     }
-    
+
+    // One entry per person who uploaded a photo to this outing, instead of one entry per photo.
+    // Each group's photos are newest-first, so the group's own "cover" (what shows on its card)
+    // is simply photos.first — their most recent upload.
+    struct UploaderPhotoGroup: Identifiable {
+        var id: String { userKey }
+        let userKey: String
+        let name: String
+        let photos: [MemoryDTO]
+    }
+
+    var memoriesByUploader: [UploaderPhotoGroup] {
+        let key: (MemoryDTO) -> String = { $0.user_id.isEmpty ? $0.user_name : $0.user_id }
+        let grouped = Dictionary(grouping: memories, by: key)
+        return grouped.map { userKey, photos in
+            let newestFirst = photos.sorted { $0.parsedDate > $1.parsedDate }
+            return UploaderPhotoGroup(userKey: userKey, name: newestFirst.first?.user_name ?? "Someone", photos: newestFirst)
+        }
+        .sorted { ($0.photos.first?.parsedDate ?? .distantPast) > ($1.photos.first?.parsedDate ?? .distantPast) }
+    }
+
     var attendeesList: [String] {
         guard let current = AuthManager.shared.currentUser else {
             return ["You"]
@@ -1196,34 +1217,20 @@ struct OutingGalleryDetailView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 80)
                         } else {
-                            VStack(spacing: 12) {
-                                // Top Hero Photo (Large Horizontal Banner matching Image 1)
-                                if let hero = memories.first {
-                                    pinterestPhotoCard(memory: hero, height: 235)
-                                }
-                                
-                                // Staggered 2-Column Masonry Grid Below
-                                if memories.count > 1 {
-                                    let leftColumnItems = memories.enumerated().filter { $0.offset > 0 && $0.offset % 2 == 1 }.map { $0.element }
-                                    let rightColumnItems = memories.enumerated().filter { $0.offset > 0 && $0.offset % 2 == 0 }.map { $0.element }
-                                    
-                                    HStack(alignment: .top, spacing: 12) {
-                                        // Left Column
-                                        VStack(spacing: 12) {
-                                            ForEach(Array(leftColumnItems.enumerated()), id: \.element.id) { index, item in
-                                                let h: CGFloat = (index % 2 == 0) ? 185 : 160
-                                                pinterestPhotoCard(memory: item, height: h)
-                                            }
-                                        }
-                                        
-                                        // Right Column (Taller vertical photos like Image 1)
-                                        VStack(spacing: 12) {
-                                            ForEach(Array(rightColumnItems.enumerated()), id: \.element.id) { index, item in
-                                                let h: CGFloat = (index % 2 == 0) ? 357 : 210
-                                                pinterestPhotoCard(memory: item, height: h)
-                                            }
-                                        }
+                            // One card per person who uploaded, cover = their most recent photo —
+                            // instead of the old Pinterest/masonry grid showing one tile per photo
+                            // (so 5 photos from one person used to mean 5 separate tiles here).
+                            // Tapping a person's card opens their photos as a swipeable stack.
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+                                ForEach(memoriesByUploader) { group in
+                                    Button {
+                                        let impact = UIImpactFeedbackGenerator(style: .light)
+                                        impact.impactOccurred()
+                                        selectedUploaderGroup = group
+                                    } label: {
+                                        uploaderCoverCard(group: group)
                                     }
+                                    .buttonStyle(.plain)
                                 }
                             }
                             .padding(.horizontal, 16)
@@ -1292,8 +1299,59 @@ struct OutingGalleryDetailView: View {
                 )
             }
         }
+        .fullScreenCover(item: $selectedUploaderGroup) { group in
+            PersonMemoriesStackView(outing: outing, group: group) {
+                selectedUploaderGroup = nil
+            }
+        }
     }
-    
+
+    // MARK: - Per-Uploader Cover Card (cover = their most recent photo)
+    @ViewBuilder
+    private func uploaderCoverCard(group: UploaderPhotoGroup) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            Group {
+                if let cover = group.photos.first {
+                    if let img = cover.uiImage {
+                        Image(uiImage: img)
+                            .resizable()
+                            .scaledToFill()
+                    } else if let urlStr = cover.image_url, !urlStr.isEmpty {
+                        CachedRemoteImage(urlString: urlStr) {
+                            Color.gray.opacity(0.2)
+                        }
+                    } else {
+                        Color.gray.opacity(0.2)
+                    }
+                } else {
+                    Color.gray.opacity(0.2)
+                }
+            }
+            .frame(height: 190)
+            .frame(maxWidth: .infinity)
+            .clipped()
+
+            LinearGradient(
+                colors: [Color.clear, Color.black.opacity(0.75)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(group.name)
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                Text("\(group.photos.count) \(group.photos.count == 1 ? "photo" : "photos")")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(.white.opacity(0.85))
+            }
+            .padding(10)
+        }
+        .frame(height: 190)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
     // MARK: - Pinterest Photo Card View
     @ViewBuilder
     private func pinterestPhotoCard(memory: MemoryDTO, height: CGFloat) -> some View {
@@ -1437,6 +1495,170 @@ struct UploadMemorySheet: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - Swipeable Card Stack for One Person's Photos
+//
+// Replaces the old Pinterest/masonry grid for an individual uploader's photos: instead of
+// every photo sitting in a scrollable grid, their photos appear as a stack of cards (most
+// recent on top). Swiping a card away reveals the next one underneath, like a deck of cards —
+// the outing's own details (date, venue, who was there) stay visible above the stack, unchanged.
+struct PersonMemoriesStackView: View {
+    let outing: OutingDTO
+    let group: OutingGalleryDetailView.UploaderPhotoGroup
+    let onDismiss: () -> Void
+
+    @State private var currentIndex: Int = 0
+    @State private var dragOffset: CGSize = .zero
+
+    private var remainingPhotos: [MemoryDTO] {
+        Array(group.photos.dropFirst(currentIndex))
+    }
+
+    var body: some View {
+        ZStack {
+            OutingTheme.background.ignoresSafeArea()
+
+            VStack(spacing: 18) {
+                // Header: back button + person + outing context (unchanged details, just moved
+                // here from the grid's old per-photo captions).
+                HStack(spacing: 12) {
+                    Button {
+                        onDismiss()
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundColor(OutingTheme.primaryText)
+                            .frame(width: 40, height: 40)
+                            .background(OutingTheme.cardBackground)
+                            .clipShape(Circle())
+                            .shadow(color: Color.black.opacity(0.08), radius: 4, y: 2)
+                    }
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(group.name)
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundColor(OutingTheme.primaryText)
+                        Text("\(outing.title) • \(outing.parsedDate.formatted(date: .abbreviated, time: .omitted))")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(OutingTheme.secondaryText)
+                            .lineLimit(1)
+                    }
+
+                    Spacer()
+
+                    Text("\(min(currentIndex + 1, group.photos.count))/\(group.photos.count)")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(OutingTheme.secondaryText)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+
+                // The card stack itself.
+                GeometryReader { geo in
+                    ZStack {
+                        if remainingPhotos.isEmpty {
+                            VStack(spacing: 10) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 36))
+                                    .foregroundColor(OutingTheme.brandOrange)
+                                Text("That's all of \(group.name)'s photos")
+                                    .font(.subheadline.bold())
+                                    .foregroundColor(OutingTheme.secondaryText)
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        } else {
+                            // Show the top 3 cards of the stack (or fewer near the end), back
+                            // ones peeking out slightly behind/below the front one.
+                            ForEach(Array(remainingPhotos.prefix(3).enumerated().reversed()), id: \.element.id) { offset, memory in
+                                photoCard(memory: memory)
+                                    .frame(width: geo.size.width - 32, height: geo.size.height - 16)
+                                    .scaleEffect(offset == 0 ? 1 : 1 - (CGFloat(offset) * 0.04))
+                                    .offset(y: offset == 0 ? 0 : CGFloat(offset) * 10)
+                                    .offset(offset == 0 ? dragOffset : .zero)
+                                    .rotationEffect(.degrees(offset == 0 ? Double(dragOffset.width / 20) : 0))
+                                    .opacity(offset == 0 ? 1 : 0.9)
+                                    .zIndex(offset == 0 ? 10 : Double(10 - offset))
+                                    .gesture(
+                                        offset == 0 ?
+                                        DragGesture()
+                                            .onChanged { value in
+                                                dragOffset = value.translation
+                                            }
+                                            .onEnded { value in
+                                                let distance = abs(value.translation.width) + abs(value.translation.height)
+                                                if distance > 120 {
+                                                    // Swipe this card away, advance to the next.
+                                                    withAnimation(.easeOut(duration: 0.25)) {
+                                                        dragOffset = CGSize(
+                                                            width: value.translation.width * 4,
+                                                            height: value.translation.height * 4
+                                                        )
+                                                    }
+                                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                                                        currentIndex += 1
+                                                        dragOffset = .zero
+                                                    }
+                                                } else {
+                                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                                        dragOffset = .zero
+                                                    }
+                                                }
+                                            }
+                                        : nil
+                                    )
+                            }
+                        }
+                    }
+                    .frame(width: geo.size.width, height: geo.size.height)
+                }
+                .padding(.horizontal, 16)
+
+                if !remainingPhotos.isEmpty {
+                    Text("Swipe to see more")
+                        .font(.caption)
+                        .foregroundColor(OutingTheme.secondaryText)
+                        .padding(.bottom, 12)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func photoCard(memory: MemoryDTO) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            Group {
+                if let img = memory.uiImage {
+                    Image(uiImage: img)
+                        .resizable()
+                        .scaledToFill()
+                } else if let urlStr = memory.image_url, !urlStr.isEmpty {
+                    CachedRemoteImage(urlString: urlStr) {
+                        Color.gray.opacity(0.2)
+                    }
+                } else {
+                    Color.gray.opacity(0.2)
+                }
+            }
+            .clipped()
+
+            LinearGradient(
+                colors: [Color.clear, Color.black.opacity(0.7)],
+                startPoint: .center,
+                endPoint: .bottom
+            )
+
+            if !memory.caption.isEmpty {
+                Text(memory.caption)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor(.white)
+                    .padding(14)
+            }
+        }
+        .background(OutingTheme.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .shadow(color: Color.black.opacity(0.18), radius: 14, y: 8)
     }
 }
 

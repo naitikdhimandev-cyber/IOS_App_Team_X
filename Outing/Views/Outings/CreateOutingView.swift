@@ -19,6 +19,7 @@ struct CreateOutingView: View {
     @State private var venueName: String
     @State private var imageUrl: String?
     @State private var isSubmitting: Bool = false
+    @State private var showErrorAlert = false
     
     // Custom Photo Picker State
     @State private var selectedPhotoItem: PhotosPickerItem? = nil
@@ -222,8 +223,14 @@ struct CreateOutingView: View {
                 }
                 
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Create") {
+                    Button {
                         saveOutingToServer()
+                    } label: {
+                        if isSubmitting {
+                            ProgressView()
+                        } else {
+                            Text("Create")
+                        }
                     }
                     .font(.headline.bold())
                     .foregroundColor(isFormValid ? OutingTheme.brandOrange : .gray)
@@ -244,9 +251,16 @@ struct CreateOutingView: View {
                     }
                 }
             }
+            .alert("Couldn't Create Outing", isPresented: $showErrorAlert) {
+                Button("Try Again") { saveOutingToServer() }
+                Button("Cancel", role: .cancel) { }
+            } message: {
+                Text("Something went wrong reaching the server. Check your connection and try again.")
+            }
         }
+        .interactiveDismissDisabled(isSubmitting)
     }
-    
+
     private func saveOutingToServer() {
         isSubmitting = true
         Task {
@@ -259,13 +273,15 @@ struct CreateOutingView: View {
                 notes: notes.trimmingCharacters(in: .whitespaces),
                 imageUrl: imageUrl
             )
-            
+
             await MainActor.run {
                 isSubmitting = false
                 if success {
                     let generator = UINotificationFeedbackGenerator()
                     generator.notificationOccurred(.success)
                     dismiss()
+                } else {
+                    showErrorAlert = true
                 }
             }
         }

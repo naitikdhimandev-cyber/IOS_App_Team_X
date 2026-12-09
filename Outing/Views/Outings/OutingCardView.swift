@@ -2,8 +2,50 @@ import SwiftUI
 
 struct OutingCardView: View {
     let outing: OutingDTO
-    
+
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Cover photo strip — shows the outing's real theme/photo (the same image the hero
+            // card uses) instead of this card previously having no photo at all, just a plain
+            // orange category pill. Falls back to nothing (no strip) when there's no photo yet.
+            if let imgUrl = outing.image_url, !imgUrl.isEmpty {
+                CachedRemoteImage(urlString: imgUrl) {
+                    Color.gray.opacity(0.2)
+                }
+                .frame(height: 110)
+                .frame(maxWidth: .infinity)
+                .clipped()
+                .clipShape(
+                    .rect(topLeadingRadius: 20, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 20)
+                )
+            }
+
+            outingDetails
+                .padding(18)
+        }
+        .background(OutingTheme.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .shadow(color: Color.black.opacity(0.06), radius: 10, y: 4)
+        .overlay(alignment: .topTrailing) {
+            // Same red "what's new" badge used on every other outing card, so this list is
+            // consistent with the home screen instead of showing no notification at all.
+            if outing.updateBadgeCount > 0 {
+                Text("\(outing.updateBadgeCount)")
+                    .font(.system(size: 11, weight: .heavy))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, outing.updateBadgeCount > 9 ? 6 : 0)
+                    .frame(minWidth: 20)
+                    .frame(height: 20)
+                    .background(OutingsHomeConfig.notificationRed)
+                    .clipShape(Capsule())
+                    .overlay(Capsule().stroke(Color.white, lineWidth: 1.5))
+                    .shadow(color: Color.black.opacity(0.3), radius: 3, y: 1)
+                    .padding(8)
+            }
+        }
+    }
+
+    private var outingDetails: some View {
         VStack(alignment: .leading, spacing: 14) {
             // Header Row: Category Badge & Status / Date
             HStack {
@@ -113,12 +155,8 @@ struct OutingCardView: View {
                 .foregroundColor(OutingTheme.secondaryText)
             }
         }
-        .padding(18)
-        .background(OutingTheme.cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .shadow(color: Color.black.opacity(0.06), radius: 10, y: 4)
     }
-    
+
     private func categoryIcon(for category: String) -> String {
         switch category.lowercased() {
         case "cinema", "movie": return "film"

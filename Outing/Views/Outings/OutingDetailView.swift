@@ -9,7 +9,8 @@ struct OutingDetailView: View {
     let outingId: String
     
     @State private var selectedSubTab: SubTab = .overview
-    
+    @Namespace private var tabIndicatorNamespace
+
     enum SubTab: String, CaseIterable {
         case overview = "Overview"
         case chat = "Chat"
@@ -18,6 +19,8 @@ struct OutingDetailView: View {
     
     // Overview States
     @State private var showingCalendarAlert = false
+    @State private var showingRSVPErrorAlert = false
+    @State private var pendingRSVPStatus: String? = nil
     @State private var calendarAlertMessage = ""
     @State private var etaStatusText: String? = nil
     @State private var showingInviteFriendsSheet = false
@@ -157,7 +160,10 @@ struct OutingDetailView: View {
                     HStack(spacing: 0) {
                         ForEach(SubTab.allCases, id: \.self) { tab in
                             Button {
-                                withAnimation(.spring(response: 0.28, dampingFraction: 0.75)) {
+                                // A looser spring (lower damping) is what gives the indicator its
+                                // little overshoot/wobble as it settles — the "liquid" feel the
+                                // flat .28/.75 spring didn't have.
+                                withAnimation(.spring(response: 0.45, dampingFraction: 0.62)) {
                                     selectedSubTab = tab
                                 }
                                 if tab == .chat {
@@ -187,11 +193,23 @@ struct OutingDetailView: View {
                                         }
                                     }
                                     .foregroundColor(selectedSubTab == tab ? OutingTheme.brandOrange : OutingTheme.secondaryText)
-                                    
-                                    Rectangle()
-                                        .fill(selectedSubTab == tab ? OutingTheme.brandOrange : Color.clear)
-                                        .frame(height: 3)
-                                        .clipShape(Capsule())
+
+                                    // One single indicator shared across all three tabs via
+                                    // matchedGeometryEffect — it's the same view "traveling" from
+                                    // the old tab's position to the new one (not three separate
+                                    // bars popping in/out), which combined with the bouncier
+                                    // spring above is what makes it read as flowing/liquid rather
+                                    // than snapping instantly.
+                                    ZStack {
+                                        if selectedSubTab == tab {
+                                            Capsule()
+                                                .fill(OutingTheme.brandOrange)
+                                                .matchedGeometryEffect(id: "subTabIndicator", in: tabIndicatorNamespace)
+                                        } else {
+                                            Color.clear
+                                        }
+                                    }
+                                    .frame(height: 3)
                                 }
                             }
                             .frame(maxWidth: .infinity)
@@ -297,6 +315,16 @@ struct OutingDetailView: View {
             Button("OK", role: .cancel) { }
         } message: {
             Text(calendarAlertMessage)
+        }
+        .alert("Couldn't Update RSVP", isPresented: $showingRSVPErrorAlert) {
+            Button("Try Again") {
+                if let status = pendingRSVPStatus {
+                    updateRSVP(to: status)
+                }
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Something went wrong reaching the server. Check your connection and try again.")
         }
         .sheet(item: $editingCard) { card in
             editDecisionCardSheet(card: card)
@@ -454,23 +482,74 @@ struct OutingDetailView: View {
             lastReadMsgCount = UserDefaults.standard.integer(forKey: "last_read_msg_count_\(outingId)")
             if selectedSubTab == .chat, let o = outing {
                 markChatAsRead(count: o.messages.count)
+                NetworkManager.shared.sendChatPresence(outingId: outingId, active: true)
             }
+            if selectedSubTab == .cards, let o = outing {
+                markCardsAsSeen(count: o.cards.count)
+            }
+            updateChatHeartbeat()
         }
-        .onChange(of: selectedSubTab) { _, newTab in
+        .onDisappear {
+            // Leaving the screen entirely counts as leaving chat too, whichever tab we were on.
+            NetworkManager.shared.sendChatPresence(outingId: outingId, active: false)
+            HapticFeedbackEngine.stopHeartbeatScanner()
+        }
+        .onChange(of: selectedSubTab) { oldTab, newTab in
             if newTab == .chat, let o = outing {
                 markChatAsRead(count: o.messages.count)
             }
+            if newTab == .cards, let o = outing {
+                markCardsAsSeen(count: o.cards.count)
+            }
+            if oldTab != .chat && newTab == .chat {
+                NetworkManager.shared.sendChatPresence(outingId: outingId, active: true)
+            } else if oldTab == .chat && newTab != .chat {
+                NetworkManager.shared.sendChatPresence(outingId: outingId, active: false)
+            }
+            updateChatHeartbeat()
         }
         .onChange(of: outing?.messages.count) { _, newCount in
             if selectedSubTab == .chat, let cnt = newCount {
                 markChatAsRead(count: cnt)
             }
         }
+        .onChange(of: outing?.cards.count) { _, newCount in
+            if selectedSubTab == .cards, let cnt = newCount {
+                markCardsAsSeen(count: cnt)
+            }
+        }
+        .onChange(of: NetworkManager.shared.activeChatUsers[outingId]) { _, _ in
+            updateChatHeartbeat()
+        }
     }
-    
+
     private func markChatAsRead(count: Int) {
         lastReadMsgCount = count
         UserDefaults.standard.set(count, forKey: "last_read_msg_count_\(outingId)")
+    }
+
+    // Someone else currently sitting in this same outing's chat gets you the signature
+    // "dhag-dhag" heartbeat haptic (HapticFeedbackEngine, the same pattern used for the
+    // proximity scanner) for as long as both of you are looking at the chat together.
+    private func updateChatHeartbeat() {
+        guard selectedSubTab == .chat else {
+            HapticFeedbackEngine.stopHeartbeatScanner()
+            return
+        }
+        let others = (NetworkManager.shared.activeChatUsers[outingId] ?? []).filter { $0 != currentUserId }
+        if !others.isEmpty {
+            HapticFeedbackEngine.startHeartbeatScanner()
+        } else {
+            HapticFeedbackEngine.stopHeartbeatScanner()
+        }
+    }
+
+    // Mirrors markChatAsRead: the moment the user opens the Cards tab, today's card count
+    // becomes the new baseline, so the outside "what's new" badge (OutingDTO.newCardsCount)
+    // drops to 0 for cards until more are added later — independent of whether any of them
+    // have been voted on or locked.
+    private func markCardsAsSeen(count: Int) {
+        UserDefaults.standard.set(count, forKey: "last_seen_card_count_\(outingId)")
     }
     
     // MARK: - 1. OVERVIEW VIEW
@@ -1885,9 +1964,16 @@ struct OutingDetailView: View {
     private func updateRSVP(to status: String) {
         let generator = UIImpactFeedbackGenerator(style: .medium)
         generator.impactOccurred()
-        
+
         Task {
-            await NetworkManager.shared.updateRSVP(outingId: outingId, userName: currentUserName, status: status)
+            // Local state already updates instantly (optimistic update inside updateRSVP itself);
+            // this await is just to catch an actual failure so we can tell the user and offer a
+            // retry, not to gate anything visible on the response.
+            let success = await NetworkManager.shared.updateRSVP(outingId: outingId, userName: currentUserName, status: status)
+            if !success {
+                pendingRSVPStatus = status
+                showingRSVPErrorAlert = true
+            }
         }
     }
     
